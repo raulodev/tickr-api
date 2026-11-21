@@ -34,7 +34,6 @@ import { RefreshDto, RefreshTokenDto } from './dto/refresh.dto.js';
 import { SwitchTenantDto } from './dto/switch-tenant.dto.js';
 
 const AUTH_THROTTLE = { default: { limit: 5, ttl: 60_000 } };
-const REFRESH_THROTTLE = { default: { limit: 10, ttl: 60_000 } };
 
 @ApiTags('auth')
 @Controller('api/auth')
@@ -85,7 +84,6 @@ export class AuthController {
     return this.auth.switchTenant(req.user.sub, dto.tenantId);
   }
 
-  @Throttle(REFRESH_THROTTLE)
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: AuthSessionResponseDto })
