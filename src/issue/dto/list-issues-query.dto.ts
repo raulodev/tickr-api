@@ -17,26 +17,26 @@ export class ListIssuesQueryDto extends PaginationQueryDto {
   @IsUUID('all', { message: i18nValidationMessage('validation.ID_INVALID') })
   projectId?: string;
 
-  @ApiProperty()
+  @ApiProperty({ nullable: true, required: false })
   @IsOptional()
   @IsEnum(IssueStatus, {
     message: i18nValidationMessage('validation.ISSUE_STATUS_INVALID'),
   })
   status?: IssueStatus;
 
-  @ApiProperty()
+  @ApiProperty({ nullable: true, required: false })
   @IsOptional()
   @IsEnum(IssuePriority, {
     message: i18nValidationMessage('validation.ISSUE_PRIORITY_INVALID'),
   })
   priority?: IssuePriority;
 
-  @ApiProperty()
+  @ApiProperty({ nullable: true, required: false })
   @IsOptional()
   @IsUUID('all', { message: i18nValidationMessage('validation.ID_INVALID') })
   assigneeId?: string;
 
-  @ApiProperty()
+  @ApiProperty({ nullable: true, required: false })
   @IsOptional()
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim() || undefined : value,
