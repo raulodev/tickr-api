@@ -57,6 +57,20 @@ describe('IssueService', () => {
 
   const user = { sub: 'user-1', tenantId: 'tenant-1', role: Role.MEMBER };
   const include = { project: { select: { key: true } } };
+  const listSelect = {
+    id: true,
+    tenantId: true,
+    projectId: true,
+    number: true,
+    title: true,
+    status: true,
+    priority: true,
+    reporterId: true,
+    assigneeId: true,
+    createdAt: true,
+    updatedAt: true,
+    project: { select: { key: true } },
+  };
 
   // Fila tal como la devuelve Prisma (con el include del proyecto)
   const issueRow = {
@@ -77,6 +91,12 @@ describe('IssueService', () => {
   // Respuesta esperada: sin el objeto project y con la clave visible
   const { project: _project, ...issueFields } = issueRow;
   const response = { ...issueFields, key: 'TKR-12' };
+
+  // La lista no incluye la descripción.
+  const { description: _description, ...listFields } = issueRow;
+  const listRow = { ...listFields, project: issueRow.project };
+  const { project: _listProject, ...listIssueFields } = listRow;
+  const listResponse = { ...listIssueFields, key: 'TKR-12' };
 
   const prismaError = (code: string) =>
     new Prisma.PrismaClientKnownRequestError('error', {
@@ -101,7 +121,7 @@ describe('IssueService', () => {
 
   describe('list', () => {
     it('aplica los filtros y la paginación y añade la clave visible', async () => {
-      db.issue.findMany.mockResolvedValue([issueRow]);
+      db.issue.findMany.mockResolvedValue([listRow]);
       db.issue.count.mockResolvedValue(7);
 
       const result = await service.list({
@@ -121,17 +141,18 @@ describe('IssueService', () => {
       };
       expect(db.issue.findMany).toHaveBeenCalledWith({
         where,
-        include,
+        select: listSelect,
         orderBy: [{ createdAt: 'desc' }, { number: 'desc' }, { id: 'asc' }],
         skip: 5,
         take: 5,
       });
       expect(db.issue.count).toHaveBeenCalledWith({ where });
       expect(result).toEqual({
-        data: [response],
+        data: [listResponse],
         meta: { total: 7, page: 2, limit: 5 },
       });
       expect(result.data[0]).not.toHaveProperty('project');
+      expect(result.data[0]).not.toHaveProperty('description');
     });
 
     it('sin filtros no restringe la búsqueda', async () => {

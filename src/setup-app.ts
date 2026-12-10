@@ -1,10 +1,13 @@
-import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { I18nValidationExceptionFilter, I18nValidationPipe } from 'nestjs-i18n';
 
-export function setupApp(app: INestApplication) {
+export function setupApp(app: NestExpressApplication) {
   const config = app.get(ConfigService);
+
+  // Las descripciones con imágenes en base64 superan el límite de 100 KB de Express.
+  app.useBodyParser('json', { limit: '10mb' });
 
   app.use(
     helmet({

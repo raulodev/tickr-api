@@ -19,10 +19,29 @@ import { PaginationQueryDto } from '../common/pagination-query.dto.js';
 import { diffIssue } from './issue-history.js';
 
 const include = { project: { select: { key: true } } } as const;
-type IssueWithProject = Prisma.IssueGetPayload<{ include: typeof include }>;
+
+// La lista no trae la descripción: puede incluir imágenes en base64 y pesa mucho.
+const listSelect = {
+  id: true,
+  tenantId: true,
+  projectId: true,
+  number: true,
+  title: true,
+  status: true,
+  priority: true,
+  reporterId: true,
+  assigneeId: true,
+  createdAt: true,
+  updatedAt: true,
+  project: { select: { key: true } },
+} as const;
+type IssueListRow = Prisma.IssueGetPayload<{ select: typeof listSelect }>;
 
 /** Añade la clave visible (TKR-12) y oculta el objeto project interno */
-const toResponse = ({ project, ...issue }: IssueWithProject) => ({
+const toResponse = <T extends { project: { key: string }; number: number }>({
+  project,
+  ...issue
+}: T) => ({
   ...issue,
   key: `${project.key}-${issue.number}`,
 });
@@ -47,14 +66,17 @@ export class IssueService {
     const [issues, total] = await Promise.all([
       this.db.issue.findMany({
         where,
-        include,
+        select: listSelect,
         orderBy: [{ createdAt: 'desc' }, { number: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
       this.db.issue.count({ where }),
     ]);
-    return { data: issues.map(toResponse), meta: { total, page, limit } };
+    return {
+      data: issues.map((row: IssueListRow) => toResponse(row)),
+      meta: { total, page, limit },
+    };
   }
 
   async findOne(id: string) {
