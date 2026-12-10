@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IssueLabel,
   IssuePriority,
   IssueStatus,
 } from '../../generated/prisma/client.js';
@@ -31,6 +32,9 @@ export class IssueResponseDto {
 
   @ApiProperty({ enum: IssuePriority, enumName: 'IssuePriority' })
   priority!: IssuePriority;
+
+  @ApiProperty({ enum: IssueLabel, enumName: 'IssueLabel', isArray: true })
+  labels!: IssueLabel[];
 
   @ApiProperty()
   reporterId!: string;

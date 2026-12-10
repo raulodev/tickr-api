@@ -29,6 +29,7 @@ const listSelect = {
   title: true,
   status: true,
   priority: true,
+  labels: true,
   reporterId: true,
   assigneeId: true,
   createdAt: true,
@@ -54,12 +55,14 @@ export class IssueService {
   ) {}
 
   async list(query: ListIssuesQueryDto) {
-    const { page, limit, projectId, status, priority, assigneeId, q } = query;
+    const { page, limit, projectId, status, priority, assigneeId, label, q } =
+      query;
     const where: Prisma.IssueWhereInput = {
       projectId,
       status,
       priority,
       assigneeId,
+      ...(label ? { labels: { has: label } } : {}),
       ...(q ? buildSearchFilter(q) : {}),
     };
 
@@ -103,6 +106,7 @@ export class IssueService {
             title: dto.title,
             description: dto.description,
             priority: dto.priority,
+            labels: dto.labels,
             assigneeId: dto.assigneeId,
             reporterId: user.sub,
           },
@@ -154,6 +158,7 @@ export class IssueService {
             description: dto.description,
             status: dto.status,
             priority: dto.priority,
+            labels: dto.labels,
             assigneeId: dto.assigneeId,
           },
           include,

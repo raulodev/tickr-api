@@ -19,6 +19,17 @@ vi.mock('../generated/prisma/client', () => ({
     HIGH: 'HIGH',
     URGENT: 'URGENT',
   },
+  IssueLabel: {
+    BUG: 'BUG',
+    FEATURE: 'FEATURE',
+    DOCUMENTATION: 'DOCUMENTATION',
+    ENHANCEMENT: 'ENHANCEMENT',
+    QUESTION: 'QUESTION',
+    DESIGN: 'DESIGN',
+    PERFORMANCE: 'PERFORMANCE',
+    SECURITY: 'SECURITY',
+    CHORE: 'CHORE',
+  },
 }));
 
 describe('IssueController', () => {

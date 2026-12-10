@@ -21,6 +21,7 @@
   "ISSUE_DESCRIPTION_MAX_LENGTH": "La descripción no puede superar los {constraints.0} caracteres",
   "ISSUE_STATUS_INVALID": "El estado debe ser OPEN, IN_PROGRESS o CLOSED",
   "ISSUE_PRIORITY_INVALID": "La prioridad debe ser LOW, MEDIUM, HIGH o URGENT",
+  "ISSUE_LABEL_INVALID": "Cada etiqueta debe ser una de las permitidas",
   "COMMENT_BODY_REQUIRED": "El comentario no puede estar vacío",
   "COMMENT_BODY_MAX_LENGTH": "El comentario no puede superar los {constraints.0} caracteres",
   "SEARCH_INVALID": "El texto de búsqueda debe ser texto",

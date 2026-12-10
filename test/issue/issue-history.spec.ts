@@ -6,6 +6,7 @@ describe('diffIssue', () => {
     status: 'OPEN',
     priority: 'MEDIUM',
     assigneeId: null,
+    labels: [],
   } as const;
 
   it('no registra nada si no se envía ningún campo con seguimiento', () => {
@@ -56,6 +57,29 @@ describe('diffIssue', () => {
     ).toEqual([
       { type: 'ASSIGNEE_CHANGED', oldValue: 'user-2', newValue: null },
     ]);
+  });
+
+  it('registra las etiquetas añadidas y quitadas en una lista ordenada', () => {
+    expect(diffIssue(current, { labels: ['BUG', 'FEATURE'] })).toEqual([
+      { type: 'LABELS_CHANGED', oldValue: null, newValue: 'BUG,FEATURE' },
+    ]);
+    expect(
+      diffIssue({ ...current, labels: ['BUG', 'FEATURE'] }, { labels: ['BUG'] }),
+    ).toEqual([
+      { type: 'LABELS_CHANGED', oldValue: 'BUG,FEATURE', newValue: 'BUG' },
+    ]);
+    expect(
+      diffIssue({ ...current, labels: ['BUG'] }, { labels: [] }),
+    ).toEqual([{ type: 'LABELS_CHANGED', oldValue: 'BUG', newValue: null }]);
+  });
+
+  it('no registra las etiquetas si la lista es la misma, sin importar el orden', () => {
+    expect(
+      diffIssue(
+        { ...current, labels: ['BUG', 'FEATURE'] },
+        { labels: ['FEATURE', 'BUG'] },
+      ),
+    ).toEqual([]);
   });
 
   it('ignora los campos sin seguimiento', () => {

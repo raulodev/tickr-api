@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 import { i18nValidationMessage } from 'nestjs-i18n';
 import { PaginationQueryDto } from '../../common/pagination-query.dto.js';
-import { IssuePriority, IssueStatus } from '../../generated/prisma/client.js';
+import { IssuePriority, IssueStatus, IssueLabel } from '../../generated/prisma/client.js';
 
 export class ListIssuesQueryDto extends PaginationQueryDto {
   @ApiProperty()
@@ -35,6 +35,18 @@ export class ListIssuesQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID('all', { message: i18nValidationMessage('validation.ID_INVALID') })
   assigneeId?: string;
+
+  @ApiProperty({
+    enum: IssueLabel,
+    enumName: 'IssueLabel',
+    nullable: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(IssueLabel, {
+    message: i18nValidationMessage('validation.ISSUE_LABEL_INVALID'),
+  })
+  label?: IssueLabel;
 
   @ApiProperty({ nullable: true, required: false })
   @IsOptional()

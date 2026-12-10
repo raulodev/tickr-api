@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsEnum,
   IsOptional,
   IsString,
@@ -8,7 +10,11 @@ import {
   MinLength,
 } from 'class-validator';
 import { i18nValidationMessage } from 'nestjs-i18n';
-import { IssuePriority, IssueStatus } from '../../generated/prisma/client.js';
+import {
+  IssueLabel,
+  IssuePriority,
+  IssueStatus,
+} from '../../generated/prisma/client.js';
 
 export class UpdateIssueDto {
   @ApiProperty()
@@ -48,6 +54,23 @@ export class UpdateIssueDto {
     message: i18nValidationMessage('validation.ISSUE_PRIORITY_INVALID'),
   })
   priority?: IssuePriority;
+
+  @ApiProperty({
+    enum: IssueLabel,
+    enumName: 'IssueLabel',
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsArray({ message: i18nValidationMessage('validation.ISSUE_LABEL_INVALID') })
+  @IsEnum(IssueLabel, {
+    each: true,
+    message: i18nValidationMessage('validation.ISSUE_LABEL_INVALID'),
+  })
+  @ArrayMaxSize(9, {
+    message: i18nValidationMessage('validation.ISSUE_LABEL_INVALID'),
+  })
+  labels?: IssueLabel[];
 
   @ApiProperty()
   @IsOptional()

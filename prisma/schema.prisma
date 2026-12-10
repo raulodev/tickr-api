@@ -61,6 +61,18 @@ enum IssuePriority {
   URGENT
 }
 
+enum IssueLabel {
+  BUG
+  FEATURE
+  DOCUMENTATION
+  ENHANCEMENT
+  QUESTION
+  DESIGN
+  PERFORMANCE
+  SECURITY
+  CHORE
+}
+
 model Project {
   id        String   @id @default(uuid())
   tenantId  String
@@ -86,6 +98,7 @@ model Issue {
   description String?
   status      IssueStatus   @default(OPEN)
   priority    IssuePriority @default(MEDIUM)
+  labels      IssueLabel[]  @default([])
   reporterId  String
   assigneeId  String?
   createdAt   DateTime      @default(now())
@@ -125,6 +138,7 @@ enum IssueEventType {
   STATUS_CHANGED
   PRIORITY_CHANGED
   ASSIGNEE_CHANGED
+  LABELS_CHANGED
 }
 
 model IssueEvent {

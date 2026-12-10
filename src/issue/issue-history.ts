@@ -1,7 +1,15 @@
-import type { IssuePriority, IssueStatus } from '../generated/prisma/client.js';
+import type {
+  IssueLabel,
+  IssuePriority,
+  IssueStatus,
+} from '../generated/prisma/client.js';
 
 export type IssueChange = {
-  type: 'STATUS_CHANGED' | 'PRIORITY_CHANGED' | 'ASSIGNEE_CHANGED';
+  type:
+    | 'STATUS_CHANGED'
+    | 'PRIORITY_CHANGED'
+    | 'ASSIGNEE_CHANGED'
+    | 'LABELS_CHANGED';
   oldValue: string | null;
   newValue: string | null;
 };
@@ -10,7 +18,12 @@ type Tracked = {
   status?: IssueStatus;
   priority?: IssuePriority;
   assigneeId?: string | null;
+  labels?: IssueLabel[];
 };
+
+/** Las etiquetas se guardan en el evento como una lista ordenada separada por comas. */
+export const formatLabels = (labels: IssueLabel[]) =>
+  labels.length > 0 ? [...labels].sort().join(',') : null;
 
 /** Compara los campos con seguimiento. `undefined` significa "no tocar". */
 export function diffIssue(
@@ -39,6 +52,13 @@ export function diffIssue(
       oldValue: current.assigneeId,
       newValue: dto.assigneeId,
     });
+  }
+  if (dto.labels !== undefined) {
+    const oldValue = formatLabels(current.labels);
+    const newValue = formatLabels(dto.labels);
+    if (oldValue !== newValue) {
+      changes.push({ type: 'LABELS_CHANGED', oldValue, newValue });
+    }
   }
   return changes;
 }

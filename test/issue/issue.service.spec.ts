@@ -30,6 +30,17 @@ vi.mock('../generated/prisma/client', () => {
       HIGH: 'HIGH',
       URGENT: 'URGENT',
     },
+    IssueLabel: {
+      BUG: 'BUG',
+      FEATURE: 'FEATURE',
+      DOCUMENTATION: 'DOCUMENTATION',
+      ENHANCEMENT: 'ENHANCEMENT',
+      QUESTION: 'QUESTION',
+      DESIGN: 'DESIGN',
+      PERFORMANCE: 'PERFORMANCE',
+      SECURITY: 'SECURITY',
+      CHORE: 'CHORE',
+    },
   };
 });
 
@@ -65,6 +76,7 @@ describe('IssueService', () => {
     title: true,
     status: true,
     priority: true,
+    labels: true,
     reporterId: true,
     assigneeId: true,
     createdAt: true,
@@ -82,6 +94,7 @@ describe('IssueService', () => {
     description: null,
     status: 'OPEN',
     priority: 'MEDIUM',
+    labels: [],
     reporterId: 'user-1',
     assigneeId: null,
     createdAt: new Date('2026-01-01'),
@@ -131,6 +144,7 @@ describe('IssueService', () => {
         status: 'OPEN',
         priority: 'HIGH',
         assigneeId: 'user-2',
+        label: 'BUG',
       } as never);
 
       const where = {
@@ -138,6 +152,7 @@ describe('IssueService', () => {
         status: 'OPEN',
         priority: 'HIGH',
         assigneeId: 'user-2',
+        labels: { has: 'BUG' },
       };
       expect(db.issue.findMany).toHaveBeenCalledWith({
         where,
@@ -246,6 +261,7 @@ describe('IssueService', () => {
           title: 'Bug',
           description: 'Detalle',
           priority: 'HIGH',
+          labels: undefined,
           assigneeId: undefined,
           reporterId: 'user-1',
         },
