@@ -24,6 +24,8 @@
   "COMMENT_BODY_REQUIRED": "El comentario no puede estar vacío",
   "COMMENT_BODY_MAX_LENGTH": "El comentario no puede superar los {constraints.0} caracteres",
   "SEARCH_INVALID": "El texto de búsqueda debe ser texto",
+  "METRICS_DAYS_INVALID": "Los días deben ser un número entero entre 1 y 365",
+  "METRICS_STALLED_DAYS_INVALID": "Los días sin movimiento deben ser un número entero entre 1 y 90",
   "SEARCH_MAX_LENGTH": "El texto de búsqueda no puede superar los {constraints.0} caracteres",
   "REFRESH_TOKEN_REQUIRED": "El token de renovación es obligatorio",
   "AUTH_PROVIDER_INVALID": "El proveedor de autenticación no es válido"

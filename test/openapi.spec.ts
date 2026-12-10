@@ -11,6 +11,8 @@ import { HealthController } from '../src/health/health.controller.js';
 import { HealthService } from '../src/health/health.service.js';
 import { IssueController } from '../src/issue/issue.controller.js';
 import { IssueService } from '../src/issue/issue.service.js';
+import { MetricsController } from '../src/metrics/metrics.controller.js';
+import { MetricsService } from '../src/metrics/metrics.service.js';
 import { ProjectController } from '../src/project/project.controller.js';
 import { ProjectService } from '../src/project/project.service.js';
 import { RolesGuard } from '../src/auth/roles.guard.js';
@@ -28,6 +30,7 @@ describe('OpenAPI', () => {
         CommentController,
         HealthController,
         IssueController,
+        MetricsController,
         ProjectController,
         TenantController,
       ],
@@ -36,6 +39,7 @@ describe('OpenAPI', () => {
         { provide: CommentService, useValue: {} },
         { provide: HealthService, useValue: {} },
         { provide: IssueService, useValue: {} },
+        { provide: MetricsService, useValue: {} },
         { provide: ProjectService, useValue: {} },
         { provide: TenantService, useValue: {} },
       ],
@@ -111,6 +115,7 @@ describe('OpenAPI', () => {
       ['/api/issues/{id}', 'delete', '204'],
       ['/api/issues/{id}/history', 'get', '200'],
       ['/api/issues/{issueId}/comments', 'get', '200'],
+      ['/api/metrics/summary', 'get', '200'],
       ['/api/issues/{issueId}/comments', 'post', '201'],
       ['/api/comments/{id}', 'patch', '200'],
       ['/api/comments/{id}', 'delete', '204'],
@@ -158,6 +163,9 @@ describe('OpenAPI', () => {
       responseSchema(document, '/api/issues/{id}/history', 'get', '200'),
     ).toEqual({ $ref: '#/components/schemas/IssueHistoryResponseDto' });
     expect(
+      responseSchema(document, '/api/metrics/summary', 'get', '200'),
+    ).toEqual({ $ref: '#/components/schemas/MetricsSummaryResponseDto' });
+    expect(
       responseSchema(document, '/api/issues/{issueId}/comments', 'get', '200'),
     ).toEqual({ $ref: '#/components/schemas/CommentListResponseDto' });
     expect(
@@ -172,7 +180,9 @@ describe('OpenAPI', () => {
     expect(responseSchema(document, '/api/tenants', 'post', '201')).toEqual({
       $ref: '#/components/schemas/CreateTenantResponseDto',
     });
-    expect(responseSchema(document, '/api/tenants', 'get', '200')).toMatchObject({
+    expect(
+      responseSchema(document, '/api/tenants', 'get', '200'),
+    ).toMatchObject({
       type: 'array',
       items: { $ref: '#/components/schemas/TenantOrganizationResponseDto' },
     });

@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CommentModule } from './comment/comment.module.js';
 import { t } from './i18n/t.js';
 import { IssueModule } from './issue/issue.module.js';
+import { MetricsModule } from './metrics/metrics.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProjectModule } from './project/project.module.js';
 import { TenantModule } from './tenant/tenant.module.js';
@@ -51,6 +52,7 @@ import { HealthModule } from './health/health.module.js';
     ProjectModule,
     IssueModule,
     CommentModule,
+    MetricsModule,
     HealthModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
