@@ -29,7 +29,7 @@ export class CommentService {
       this.db.comment.findMany({
         where,
         include,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
