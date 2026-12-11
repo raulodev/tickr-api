@@ -4,6 +4,7 @@ import {
   IssuePriority,
   IssueStatus,
 } from '../../generated/prisma/client.js';
+import { IssueUserDto } from './issue-user.dto.js';
 
 export class IssueResponseDto {
   @ApiProperty()
@@ -41,6 +42,12 @@ export class IssueResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   assigneeId!: string | null;
+
+  @ApiProperty({ type: () => IssueUserDto })
+  reporter!: IssueUserDto;
+
+  @ApiProperty({ type: () => IssueUserDto, nullable: true })
+  assignee!: IssueUserDto | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;

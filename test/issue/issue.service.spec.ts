@@ -72,7 +72,12 @@ describe('IssueService', () => {
   const prisma = { membership: { findUnique: vi.fn() } };
 
   const user = { sub: 'user-1', tenantId: 'tenant-1', role: Role.MEMBER };
-  const include = { project: { select: { key: true } } };
+  const userSelect = { id: true, name: true, email: true };
+  const include = {
+    project: { select: { key: true } },
+    reporter: { select: userSelect },
+    assignee: { select: userSelect },
+  };
   const listSelect = {
     id: true,
     tenantId: true,
@@ -87,9 +92,11 @@ describe('IssueService', () => {
     createdAt: true,
     updatedAt: true,
     project: { select: { key: true } },
+    reporter: { select: userSelect },
+    assignee: { select: userSelect },
   };
 
-  // Fila tal como la devuelve Prisma (con el include del proyecto)
+  // Fila tal como la devuelve Prisma (con el include del proyecto y usuarios)
   const issueRow = {
     id: 'issue-1',
     tenantId: 'tenant-1',
@@ -105,6 +112,8 @@ describe('IssueService', () => {
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     project: { key: 'TKR' },
+    reporter: { id: 'user-1', name: 'Ana', email: 'ana@example.com' },
+    assignee: null,
   };
   // Respuesta esperada: sin el objeto project y con la clave visible
   const { project: _project, ...issueFields } = issueRow;

@@ -18,7 +18,13 @@ import { buildSearchFilter } from './issue-search.js';
 import { PaginationQueryDto } from '../common/pagination-query.dto.js';
 import { diffIssue } from './issue-history.js';
 
-const include = { project: { select: { key: true } } } as const;
+const userSelect = { id: true, name: true, email: true } as const;
+
+const include = {
+  project: { select: { key: true } },
+  reporter: { select: userSelect },
+  assignee: { select: userSelect },
+} as const;
 
 // La lista no trae la descripción: puede incluir imágenes en base64 y pesa mucho.
 const listSelect = {
@@ -35,6 +41,8 @@ const listSelect = {
   createdAt: true,
   updatedAt: true,
   project: { select: { key: true } },
+  reporter: { select: userSelect },
+  assignee: { select: userSelect },
 } as const;
 type IssueListRow = Prisma.IssueGetPayload<{ select: typeof listSelect }>;
 
