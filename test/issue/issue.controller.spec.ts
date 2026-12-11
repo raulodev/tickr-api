@@ -12,7 +12,12 @@ vi.mock('../generated/prisma/client', () => ({
   Prisma: {},
   PrismaClient: class {},
   Role: { ADMIN: 'ADMIN', MEMBER: 'MEMBER' },
-  IssueStatus: { OPEN: 'OPEN', IN_PROGRESS: 'IN_PROGRESS', CLOSED: 'CLOSED' },
+  IssueStatus: {
+    OPEN: 'OPEN',
+    IN_PROGRESS: 'IN_PROGRESS',
+    TO_VERIFY: 'TO_VERIFY',
+    DONE: 'DONE',
+  },
   IssuePriority: {
     LOW: 'LOW',
     MEDIUM: 'MEDIUM',

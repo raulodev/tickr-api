@@ -330,7 +330,7 @@ describe('Issues (e2e)', () => {
         .set(bearer(memberA))
         .send({
           title: 'Nuevo título',
-          status: 'CLOSED',
+          status: 'DONE',
           priority: 'URGENT',
           assigneeId: anaId,
           number: 99,
@@ -340,7 +340,7 @@ describe('Issues (e2e)', () => {
 
       expect(res.body).toMatchObject({
         title: 'Nuevo título',
-        status: 'CLOSED',
+        status: 'DONE',
         priority: 'URGENT',
         assigneeId: anaId,
         number: 1,
@@ -540,10 +540,10 @@ describe('Issues (e2e)', () => {
       await api()
         .patch(`/api/issues/${first.id}`)
         .set(bearer(adminA))
-        .send({ status: 'CLOSED' })
+        .send({ status: 'DONE' })
         .expect(200);
 
-      const closed = await search(adminA, 'login', { status: 'CLOSED' }).expect(
+      const closed = await search(adminA, 'login', { status: 'DONE' }).expect(
         200,
       );
       expect(keysOf(closed)).toEqual(['TKR-1']);
@@ -679,7 +679,7 @@ describe('Issues (e2e)', () => {
       ).body;
 
       await patch(memberA, id, {
-        status: 'CLOSED',
+        status: 'DONE',
         priority: 'LOW',
         title: 'Otro título',
       }).expect(200);
@@ -728,7 +728,7 @@ describe('Issues (e2e)', () => {
         }).expect(201)
       ).body;
       await patch(adminA, id, { status: 'IN_PROGRESS' }).expect(200);
-      await patch(adminA, id, { status: 'CLOSED' }).expect(200);
+      await patch(adminA, id, { status: 'DONE' }).expect(200);
       await patch(adminA, id, { priority: 'HIGH' }).expect(200);
 
       const first = await history(adminA, id, { limit: '2' }).expect(200);
@@ -777,7 +777,7 @@ describe('Issues (e2e)', () => {
       ).body;
 
       await Promise.all([
-        patch(adminA, id, { status: 'CLOSED' }),
+        patch(adminA, id, { status: 'DONE' }),
         patch(memberA, id, { status: 'IN_PROGRESS' }),
       ]);
 
@@ -802,7 +802,7 @@ describe('Issues (e2e)', () => {
           title: 'Efímera',
         }).expect(201)
       ).body;
-      await patch(adminA, id, { status: 'CLOSED' }).expect(200);
+      await patch(adminA, id, { status: 'DONE' }).expect(200);
 
       await api().delete(`/api/issues/${id}`).set(bearer(adminA)).expect(204);
 

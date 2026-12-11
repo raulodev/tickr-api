@@ -68,6 +68,7 @@ describe('MetricsService', () => {
       total: 0,
       open: 0,
       inProgress: 0,
+      toVerify: 0,
       closed: 0,
       completionRate: null,
     });
@@ -101,7 +102,8 @@ describe('MetricsService', () => {
     db.issue.groupBy.mockResolvedValue([
       { status: 'OPEN', _count: 2 },
       { status: 'IN_PROGRESS', _count: 1 },
-      { status: 'CLOSED', _count: 1 },
+      { status: 'TO_VERIFY', _count: 1 },
+      { status: 'DONE', _count: 1 },
     ]);
     db.issue.count.mockResolvedValue(5);
     db.issueEvent.findMany.mockImplementation(async (args: any) => {
@@ -156,13 +158,15 @@ describe('MetricsService', () => {
         return [
           { projectId: 'p1', status: 'OPEN', _count: 2 },
           { projectId: 'p1', status: 'IN_PROGRESS', _count: 1 },
-          { projectId: 'p1', status: 'CLOSED', _count: 1 },
+          { projectId: 'p1', status: 'TO_VERIFY', _count: 1 },
+          { projectId: 'p1', status: 'DONE', _count: 1 },
         ];
       }
       return [
         { status: 'OPEN', _count: 2 },
         { status: 'IN_PROGRESS', _count: 1 },
-        { status: 'CLOSED', _count: 1 },
+        { status: 'TO_VERIFY', _count: 1 },
+        { status: 'DONE', _count: 1 },
       ];
     });
     db.comment.count.mockImplementation(async (args: any) =>
@@ -185,11 +189,12 @@ describe('MetricsService', () => {
     const result = await service.summary(admin, query());
 
     expect(result.issues).toEqual({
-      total: 4,
+      total: 5,
       open: 2,
       inProgress: 1,
+      toVerify: 1,
       closed: 1,
-      completionRate: 25,
+      completionRate: 20,
     });
     expect(result.flow).toEqual({ created: 5, closed: 1, net: 4 });
     expect(result.timing).toEqual({
@@ -200,14 +205,14 @@ describe('MetricsService', () => {
     });
     expect(result.risk).toEqual({
       urgentOpen: 1,
-      urgentOpenRate: 33.3,
+      urgentOpenRate: 25,
       unassignedOpen: 1,
       stalledOpen: 1,
     });
     expect(result.activity).toEqual({
       activeMembers: 3,
       comments: 3,
-      commentsPerIssue: 2,
+      commentsPerIssue: 1.6,
       avgFirstResponseHours: 2,
     });
     expect(result.workload.byProject).toEqual([
@@ -217,8 +222,9 @@ describe('MetricsService', () => {
         key: 'WEB',
         open: 2,
         inProgress: 1,
+        toVerify: 1,
         closed: 1,
-        total: 4,
+        total: 5,
       },
     ]);
     expect(result.workload.byAssignee).toEqual([
@@ -228,6 +234,7 @@ describe('MetricsService', () => {
         email: 'ana@test.com',
         open: 1,
         inProgress: 1,
+        toVerify: 0,
       },
     ]);
   });

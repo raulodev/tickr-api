@@ -24,8 +24,8 @@ describe('diffIssue', () => {
   });
 
   it('registra el cambio de estado con el valor anterior y el nuevo', () => {
-    expect(diffIssue(current, { status: 'CLOSED' })).toEqual([
-      { type: 'STATUS_CHANGED', oldValue: 'OPEN', newValue: 'CLOSED' },
+    expect(diffIssue(current, { status: 'DONE' })).toEqual([
+      { type: 'STATUS_CHANGED', oldValue: 'OPEN', newValue: 'DONE' },
     ]);
   });
 

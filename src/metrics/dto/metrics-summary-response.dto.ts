@@ -33,6 +33,9 @@ export class MetricsIssuesDto {
   inProgress!: number;
 
   @ApiProperty()
+  toVerify!: number;
+
+  @ApiProperty()
   closed!: number;
 
   @ApiProperty({ type: Number, nullable: true })
@@ -67,6 +70,9 @@ export class MetricsProjectWorkloadDto {
   inProgress!: number;
 
   @ApiProperty()
+  toVerify!: number;
+
+  @ApiProperty()
   closed!: number;
 
   @ApiProperty()
@@ -88,6 +94,9 @@ export class MetricsAssigneeWorkloadDto {
 
   @ApiProperty()
   inProgress!: number;
+
+  @ApiProperty()
+  toVerify!: number;
 }
 
 export class MetricsWorkloadDto {

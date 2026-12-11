@@ -23,7 +23,12 @@ vi.mock('../generated/prisma/client', () => {
     Prisma: { PrismaClientKnownRequestError },
     PrismaClient: class {},
     Role: { ADMIN: 'ADMIN', MEMBER: 'MEMBER' },
-    IssueStatus: { OPEN: 'OPEN', IN_PROGRESS: 'IN_PROGRESS', CLOSED: 'CLOSED' },
+    IssueStatus: {
+    OPEN: 'OPEN',
+    IN_PROGRESS: 'IN_PROGRESS',
+    TO_VERIFY: 'TO_VERIFY',
+    DONE: 'DONE',
+  },
     IssuePriority: {
       LOW: 'LOW',
       MEDIUM: 'MEDIUM',
@@ -369,7 +374,7 @@ describe('IssueService', () => {
   });
 
   describe('update', () => {
-    const updatedRow = { ...issueRow, title: 'Nuevo', status: 'CLOSED' };
+    const updatedRow = { ...issueRow, title: 'Nuevo', status: 'DONE' };
     const lastUpdate = () => tx.issue.update.mock.calls.at(-1)![0];
     const eventsWritten = () => tx.issueEvent.createMany.mock.calls[0][0].data;
 
@@ -382,19 +387,19 @@ describe('IssueService', () => {
     it('actualiza los campos permitidos y devuelve la incidencia con su clave', async () => {
       const result = await service.update(user, 'issue-1', {
         title: 'Nuevo',
-        status: 'CLOSED',
+        status: 'DONE',
       } as never);
 
       expect(tx.issue.update).toHaveBeenCalledTimes(2); // bloqueo + actualización real
       expect(lastUpdate()).toEqual({
         where: { id: 'issue-1' },
-        data: expect.objectContaining({ title: 'Nuevo', status: 'CLOSED' }),
+        data: expect.objectContaining({ title: 'Nuevo', status: 'DONE' }),
         include,
       });
       expect(result).toMatchObject({
         key: 'TKR-12',
         title: 'Nuevo',
-        status: 'CLOSED',
+        status: 'DONE',
       });
       expect(result).not.toHaveProperty('project');
     });
@@ -411,7 +416,7 @@ describe('IssueService', () => {
     it('registra un evento por cada campo seguido que cambia, con autor y valores', async () => {
       await service.update(user, 'issue-1', {
         title: 'Nuevo',
-        status: 'CLOSED',
+        status: 'DONE',
         priority: 'HIGH',
       } as never);
 
@@ -422,7 +427,7 @@ describe('IssueService', () => {
           actorId: 'user-1',
           type: 'STATUS_CHANGED',
           oldValue: 'OPEN',
-          newValue: 'CLOSED',
+          newValue: 'DONE',
         },
         {
           tenantId: 'tenant-1',
@@ -451,11 +456,11 @@ describe('IssueService', () => {
         status: 'IN_PROGRESS',
       });
 
-      await service.update(user, 'issue-1', { status: 'CLOSED' } as never);
+      await service.update(user, 'issue-1', { status: 'DONE' } as never);
 
       expect(eventsWritten()[0]).toMatchObject({
         oldValue: 'IN_PROGRESS',
-        newValue: 'CLOSED',
+        newValue: 'DONE',
       });
     });
 
@@ -563,7 +568,7 @@ describe('IssueService', () => {
       seq: 3,
       type: 'STATUS_CHANGED',
       oldValue: 'OPEN',
-      newValue: 'CLOSED',
+      newValue: 'DONE',
     };
 
     it('devuelve la página pedida, del más reciente al más antiguo', async () => {

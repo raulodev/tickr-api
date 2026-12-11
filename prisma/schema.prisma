@@ -51,7 +51,8 @@ model Membership {
 enum IssueStatus {
   OPEN
   IN_PROGRESS
-  CLOSED
+  TO_VERIFY
+  DONE
 }
 
 enum IssuePriority {

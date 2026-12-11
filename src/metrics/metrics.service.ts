@@ -51,7 +51,7 @@ export class MetricsService {
     };
     const openWhere: Prisma.IssueWhereInput = {
       ...scope,
-      status: { not: 'CLOSED' },
+      status: { not: 'DONE' },
     };
 
     const [
@@ -72,11 +72,11 @@ export class MetricsService {
         _count: true,
       }),
       this.db.issue.count({ where: { ...scope, createdAt: { gte: from } } }),
-      // Un issue cerrado en la ventana: su último evento de estado hacia CLOSED
+      // Un issue hecho en la ventana: su último evento de estado hacia DONE
       this.db.issueEvent.findMany({
         where: {
           type: 'STATUS_CHANGED',
-          newValue: 'CLOSED',
+          newValue: 'DONE',
           createdAt: { gte: from },
           issue: scope,
         },
@@ -111,8 +111,9 @@ export class MetricsService {
     const statusCount = new Map(statusGroups.map((g) => [g.status, g._count]));
     const open = statusCount.get('OPEN') ?? 0;
     const inProgress = statusCount.get('IN_PROGRESS') ?? 0;
-    const closed = statusCount.get('CLOSED') ?? 0;
-    const total = open + inProgress + closed;
+    const toVerify = statusCount.get('TO_VERIFY') ?? 0;
+    const closed = statusCount.get('DONE') ?? 0;
+    const total = open + inProgress + toVerify + closed;
 
     // Fecha del último cierre por issue dentro de la ventana
     const closedAt = new Map<string, Date>();
@@ -225,15 +226,17 @@ export class MetricsService {
           groups.find((g) => g.status === status)?._count ?? 0;
         const openCount = count('OPEN');
         const inProgressCount = count('IN_PROGRESS');
-        const closedCount = count('CLOSED');
+        const toVerifyCount = count('TO_VERIFY');
+        const closedCount = count('DONE');
         return {
           projectId: project.id,
           name: project.name,
           key: project.key,
           open: openCount,
           inProgress: inProgressCount,
+          toVerify: toVerifyCount,
           closed: closedCount,
-          total: openCount + inProgressCount + closedCount,
+          total: openCount + inProgressCount + toVerifyCount + closedCount,
         };
       })
       .sort((a, b) => b.total - a.total);
@@ -243,15 +246,17 @@ export class MetricsService {
     if (user.role === Role.ADMIN) {
       const perAssignee = new Map<
         string,
-        { open: number; inProgress: number }
+        { open: number; inProgress: number; toVerify: number }
       >();
       for (const issue of openIssues) {
         if (!issue.assigneeId) continue;
         const entry = perAssignee.get(issue.assigneeId) ?? {
           open: 0,
           inProgress: 0,
+          toVerify: 0,
         };
         if (issue.status === 'OPEN') entry.open += 1;
+        else if (issue.status === 'TO_VERIFY') entry.toVerify += 1;
         else entry.inProgress += 1;
         perAssignee.set(issue.assigneeId, entry);
       }
@@ -269,9 +274,19 @@ export class MetricsService {
           assigneeId: member.id,
           name: member.name,
           email: member.email,
-          ...(perAssignee.get(member.id) ?? { open: 0, inProgress: 0 }),
+          ...(perAssignee.get(member.id) ?? {
+            open: 0,
+            inProgress: 0,
+            toVerify: 0,
+          }),
         }))
-        .sort((a, b) => b.open + b.inProgress - (a.open + a.inProgress));
+        .sort(
+          (a, b) =>
+            b.open +
+            b.inProgress +
+            b.toVerify -
+            (a.open + a.inProgress + a.toVerify),
+        );
     }
 
     const activeMembers = new Set([
@@ -295,6 +310,7 @@ export class MetricsService {
         total,
         open,
         inProgress,
+        toVerify,
         closed,
         completionRate: ratio(closed, total),
       },
