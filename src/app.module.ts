@@ -6,6 +6,7 @@ import { ClsModule } from 'nestjs-cls';
 import { AcceptLanguageResolver, I18nModule, QueryResolver } from 'nestjs-i18n';
 import { join } from 'path';
 import { AuthModule } from './auth/auth.module.js';
+import { BoardModule } from './board/board.module.js';
 import { CommentModule } from './comment/comment.module.js';
 import { t } from './i18n/t.js';
 import { IssueModule } from './issue/issue.module.js';
@@ -51,6 +52,7 @@ import { HealthModule } from './health/health.module.js';
     UsersModule,
     ProjectModule,
     IssueModule,
+    BoardModule,
     CommentModule,
     MetricsModule,
     HealthModule,

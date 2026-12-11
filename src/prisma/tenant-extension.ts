@@ -6,6 +6,9 @@ const TENANT_MODELS: ReadonlySet<string> = new Set<Prisma.ModelName>([
   'Issue',
   'Comment',
   'IssueEvent',
+  'AgileBoard',
+  'Sprint',
+  'SprintItem',
 ]);
 
 const FILTERED = new Set([

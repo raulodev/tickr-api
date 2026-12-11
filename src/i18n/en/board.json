@@ -1,0 +1,10 @@
+{
+  "NOT_FOUND": "Board not found",
+  "SPRINT_NOT_FOUND": "The board has no active sprint",
+  "SPRINT_ACTIVE_EXISTS": "This board already has an active sprint",
+  "ISSUE_NOT_IN_SPRINT": "The issue is not in the active sprint",
+  "ISSUE_IN_SPRINT": "The issue is already in the active sprint",
+  "ISSUE_NOT_FOUND": "Issue not found",
+  "WIP_LIMIT_REACHED": "The work in progress limit is {limit} issues",
+  "POSITION_INVALID": "The position is not valid"
+}

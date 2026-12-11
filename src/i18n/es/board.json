@@ -1,0 +1,10 @@
+{
+  "NOT_FOUND": "Tablero no encontrado",
+  "SPRINT_NOT_FOUND": "El tablero no tiene un sprint activo",
+  "SPRINT_ACTIVE_EXISTS": "Ya hay un sprint activo en este tablero",
+  "ISSUE_NOT_IN_SPRINT": "La tarea no está en el sprint activo",
+  "ISSUE_IN_SPRINT": "La tarea ya está en el sprint activo",
+  "ISSUE_NOT_FOUND": "Tarea no encontrada",
+  "WIP_LIMIT_REACHED": "El límite de trabajo en curso es de {limit} tareas",
+  "POSITION_INVALID": "La posición no es válida"
+}

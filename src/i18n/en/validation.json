@@ -29,5 +29,8 @@
   "METRICS_STALLED_DAYS_INVALID": "The stalled days must be an integer between 1 and 90",
   "SEARCH_MAX_LENGTH": "The search text must be at most {constraints.0} characters long",
   "REFRESH_TOKEN_REQUIRED": "The refresh token is required",
-  "AUTH_PROVIDER_INVALID": "The auth provider is not valid"
+  "AUTH_PROVIDER_INVALID": "The auth provider is not valid",
+  "BOARD_WEEKS_INVALID": "The sprint duration must be an integer between 1 and 4 weeks",
+  "BOARD_CARRY_OVER_INVALID": "The carry over value must be true or false",
+  "POSITION_INVALID": "The position must be an integer between 0 and 1000"
 }

@@ -82,8 +82,9 @@ model Project {
   key       String
   createdAt DateTime @default(now())
 
-  issueCounter Int     @default(0)
+  issueCounter Int          @default(0)
   issues       Issue[]
+  board        AgileBoard?
 
   @@unique([tenantId, key])
   @@unique([tenantId, id])
@@ -111,11 +112,70 @@ model Issue {
 
   comments    Comment[]
   issueEvents IssueEvent[]
+  sprintItems SprintItem[]
 
   @@unique([tenantId, id])
   @@unique([projectId, number])
   @@index([tenantId, projectId, status])
   @@index([assigneeId])
+}
+
+enum SprintStatus {
+  ACTIVE
+  COMPLETED
+}
+
+// Un tablero por proyecto. Las columnas no se guardan: salen de IssueStatus.
+model AgileBoard {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String   @unique
+  wipLimit  Int      @default(10)
+  createdAt DateTime @default(now())
+
+  project Project  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  sprints Sprint[]
+
+  @@unique([tenantId, projectId])
+  @@unique([tenantId, id])
+  @@index([tenantId])
+}
+
+model Sprint {
+  id            String       @id @default(uuid())
+  tenantId      String
+  boardId       String
+  number        Int
+  name          String
+  startsAt      DateTime
+  endsAt        DateTime
+  durationWeeks Int // 1 a 4
+  status        SprintStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now())
+
+  board AgileBoard  @relation(fields: [tenantId, boardId], references: [tenantId, id], onDelete: Cascade)
+  items SprintItem[]
+
+  @@unique([boardId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, boardId])
+}
+
+// Vincula una tarea con un sprint y guarda su orden dentro de la columna (su estado).
+model SprintItem {
+  id       String   @id @default(uuid())
+  tenantId String
+  sprintId String
+  issueId  String
+  position Int
+  addedAt  DateTime @default(now())
+
+  sprint Sprint @relation(fields: [tenantId, sprintId], references: [tenantId, id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([sprintId, issueId])
+  @@index([tenantId, sprintId])
+  @@index([issueId])
 }
 
 model Comment {

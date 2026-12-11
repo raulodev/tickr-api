@@ -29,5 +29,8 @@
   "METRICS_STALLED_DAYS_INVALID": "Los días sin movimiento deben ser un número entero entre 1 y 90",
   "SEARCH_MAX_LENGTH": "El texto de búsqueda no puede superar los {constraints.0} caracteres",
   "REFRESH_TOKEN_REQUIRED": "El token de renovación es obligatorio",
-  "AUTH_PROVIDER_INVALID": "El proveedor de autenticación no es válido"
+  "AUTH_PROVIDER_INVALID": "El proveedor de autenticación no es válido",
+  "BOARD_WEEKS_INVALID": "La duración del sprint debe ser un número entero entre 1 y 4 semanas",
+  "BOARD_CARRY_OVER_INVALID": "El valor de traer pendientes debe ser verdadero o falso",
+  "POSITION_INVALID": "La posición debe ser un número entero entre 0 y 1000"
 }
