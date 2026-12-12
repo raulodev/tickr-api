@@ -120,11 +120,6 @@ model Issue {
   @@index([assigneeId])
 }
 
-enum SprintStatus {
-  ACTIVE
-  COMPLETED
-}
-
 // Un tablero por proyecto. Las columnas no se guardan: salen de IssueStatus.
 model AgileBoard {
   id        String   @id @default(uuid())
@@ -150,13 +145,13 @@ model Sprint {
   startsAt      DateTime
   endsAt        DateTime
   durationWeeks Int // 1 a 4
-  status        SprintStatus @default(ACTIVE)
   createdAt     DateTime     @default(now())
 
   board AgileBoard  @relation(fields: [tenantId, boardId], references: [tenantId, id], onDelete: Cascade)
   items SprintItem[]
 
   @@unique([boardId, number])
+  @@unique([boardId, startsAt])
   @@unique([tenantId, id])
   @@index([tenantId, boardId])
 }

@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -16,6 +17,7 @@ import {
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
@@ -27,8 +29,8 @@ import { ApiErrorResponseDto } from '../common/dto/api-error-response.dto.js';
 import { BoardService } from './board.service.js';
 import { AddBoardIssueDto } from './dto/add-board-issue.dto.js';
 import { BoardResponseDto } from './dto/board-response.dto.js';
+import { CreateSprintDto } from './dto/create-sprint.dto.js';
 import { MoveBoardIssueDto } from './dto/move-board-issue.dto.js';
-import { StartSprintDto } from './dto/start-sprint.dto.js';
 
 @ApiTags('boards')
 @ApiBearerAuth()
@@ -42,11 +44,18 @@ export class BoardController {
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiQuery({
+    name: 'sprintId',
+    required: false,
+    description: 'Sprint que se muestra. Sin valor, el sprint de hoy.',
+  })
   getBoard(
     @CurrentUser() user: AuthUser,
     @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Query('sprintId', new ParseUUIDPipe({ optional: true }))
+    sprintId?: string,
   ) {
-    return this.boards.getBoard(user, projectId);
+    return this.boards.getBoard(user, projectId, sprintId);
   }
 
   @Post('sprints')
@@ -55,12 +64,12 @@ export class BoardController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
-  startSprint(
+  createSprint(
     @CurrentUser() user: AuthUser,
     @Param('projectId', ParseUUIDPipe) projectId: string,
-    @Body() dto: StartSprintDto,
+    @Body() dto: CreateSprintDto,
   ) {
-    return this.boards.startSprint(user, projectId, dto);
+    return this.boards.createSprint(user, projectId, dto);
   }
 
   @Post('issues')
@@ -82,12 +91,14 @@ export class BoardController {
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiQuery({ name: 'sprintId', required: true })
   removeIssue(
     @CurrentUser() user: AuthUser,
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Param('issueId', ParseUUIDPipe) issueId: string,
+    @Query('sprintId', ParseUUIDPipe) sprintId: string,
   ) {
-    return this.boards.removeIssue(user, projectId, issueId);
+    return this.boards.removeIssue(user, projectId, sprintId, issueId);
   }
 
   @Patch('issues/:issueId')

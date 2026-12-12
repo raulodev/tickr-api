@@ -6,19 +6,16 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { type AuthUser } from '../auth/auth-user.js';
-import {
-  IssueStatus,
-  Prisma,
-  SprintStatus,
-} from '../generated/prisma/client.js';
+import { IssueStatus, Prisma } from '../generated/prisma/client.js';
 import { t } from '../i18n/t.js';
 import {
   InjectTenantDb,
   type ScopedPrismaClient,
 } from '../prisma/tenant-db.provider.js';
 import { AddBoardIssueDto } from './dto/add-board-issue.dto.js';
+import { type SprintState } from './dto/board-response.dto.js';
+import { CreateSprintDto } from './dto/create-sprint.dto.js';
 import { MoveBoardIssueDto } from './dto/move-board-issue.dto.js';
-import { StartSprintDto } from './dto/start-sprint.dto.js';
 
 const userSelect = { id: true, name: true, email: true } as const;
 
@@ -37,7 +34,8 @@ const ACTIVE_STATUSES: IssueStatus[] = [
 ];
 
 const WIP_WARNING = 8;
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
 
 const cardSelect = {
   id: true,
@@ -57,7 +55,17 @@ const cardSelect = {
   assignee: { select: userSelect },
 } as const;
 
+const sprintSelect = {
+  id: true,
+  number: true,
+  name: true,
+  startsAt: true,
+  endsAt: true,
+  durationWeeks: true,
+} as const;
+
 type IssueCardRow = Prisma.IssueGetPayload<{ select: typeof cardSelect }>;
+type SprintRow = Prisma.SprintGetPayload<{ select: typeof sprintSelect }>;
 
 const itemInclude = { issue: { select: cardSelect } } as const;
 type SprintItemRow = Prisma.SprintItemGetPayload<{
@@ -72,18 +80,61 @@ const toCard = ({ project, ...issue }: IssueCardRow) => ({
 const isActiveStatus = (status: IssueStatus) =>
   ACTIVE_STATUSES.includes(status);
 
+// La fecha de inicio se guarda a las 00:00 UTC del día elegido.
+const startOfDay = (value: Date | string) => {
+  const date = new Date(value);
+  return new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
+};
+
+// El estado sale de las fechas: nunca queda desactualizado.
+const sprintState = (
+  sprint: Pick<SprintRow, 'startsAt' | 'endsAt'>,
+  now = new Date(),
+): SprintState => {
+  if (now < sprint.startsAt) return 'PLANNED';
+  if (now >= sprint.endsAt) return 'COMPLETED';
+  return 'ACTIVE';
+};
+
+const toSprint = (sprint: SprintRow, now = new Date()) => ({
+  ...sprint,
+  state: sprintState(sprint, now),
+});
+
 @Injectable()
 export class BoardService {
   constructor(@InjectTenantDb() private db: ScopedPrismaClient) {}
 
-  async getBoard(user: AuthUser, projectId: string) {
+  async getBoard(user: AuthUser, projectId: string, sprintId?: string) {
     const project = await this.getProjectOrFail(projectId);
     const board = await this.getOrCreateBoard(user.tenantId, projectId);
-    const sprint = await this.findActiveSprint(board.id);
+    const now = new Date();
 
-    const items: SprintItemRow[] = sprint
+    const sprints = await this.db.sprint.findMany({
+      where: { boardId: board.id },
+      select: sprintSelect,
+      orderBy: { number: 'asc' },
+    });
+
+    const current =
+      sprints.find((sprint) => sprintState(sprint, now) === 'ACTIVE') ?? null;
+
+    // Sin sprint pedido se abre el de hoy; si no hay, el último iniciado.
+    const selected = sprintId
+      ? sprints.find((sprint) => sprint.id === sprintId)
+      : (current ??
+        [...sprints].reverse().find((sprint) => sprint.startsAt <= now) ??
+        sprints[0]);
+
+    if (sprintId && !selected) {
+      throw new NotFoundException(t('board.SPRINT_NOT_FOUND'));
+    }
+
+    const items: SprintItemRow[] = selected
       ? await this.db.sprintItem.findMany({
-          where: { sprintId: sprint.id },
+          where: { sprintId: selected.id },
           include: itemInclude,
           orderBy: [{ position: 'asc' }, { id: 'asc' }],
         })
@@ -105,17 +156,9 @@ export class BoardService {
       project,
       boardId: board.id,
       wipLimit: board.wipLimit,
-      sprint: sprint
-        ? {
-            id: sprint.id,
-            number: sprint.number,
-            name: sprint.name,
-            startsAt: sprint.startsAt,
-            endsAt: sprint.endsAt,
-            durationWeeks: sprint.durationWeeks,
-            status: sprint.status,
-          }
-        : null,
+      sprint: selected ? toSprint(selected, now) : null,
+      sprints: sprints.map((sprint) => toSprint(sprint, now)),
+      currentSprintId: current?.id ?? null,
       columns,
       wip: {
         count: wip,
@@ -124,18 +167,23 @@ export class BoardService {
         atLimit: wip >= board.wipLimit,
       },
       totalCards: items.length,
-      backlog: await this.listBacklog(projectId, sprint?.id),
+      backlog: await this.listBacklog(projectId, selected?.id),
     };
   }
 
-  async startSprint(user: AuthUser, projectId: string, dto: StartSprintDto) {
-    const { board } = await this.getActiveSprintContext(user, projectId);
-    const carryOver = dto.carryOver ?? true;
+  async createSprint(
+    user: AuthUser,
+    projectId: string,
+    dto: CreateSprintDto,
+  ) {
+    const { board } = await this.requireBoard(user, projectId);
+    const now = new Date();
 
     try {
       await this.db.$transaction(async (tx) => {
-        const current = await tx.sprint.findFirst({
-          where: { boardId: board.id, status: SprintStatus.ACTIVE },
+        const last = await tx.sprint.findFirst({
+          where: { boardId: board.id },
+          orderBy: { number: 'desc' },
           include: {
             items: {
               include: { issue: { select: { status: true } } },
@@ -144,20 +192,27 @@ export class BoardService {
           },
         });
 
-        if (current) {
-          await tx.sprint.update({
-            where: { id: current.id },
-            data: { status: SprintStatus.COMPLETED },
-          });
-        }
-
-        const last = await tx.sprint.findFirst({
-          where: { boardId: board.id },
-          orderBy: { number: 'desc' },
-          select: { number: true },
-        });
         const number = (last?.number ?? 0) + 1;
-        const startsAt = new Date();
+        const startsAt = dto.startsAt
+          ? startOfDay(dto.startsAt)
+          : last
+            ? new Date(
+                Math.max(last.endsAt.getTime(), startOfDay(now).getTime()),
+              )
+            : startOfDay(now);
+        const endsAt = new Date(startsAt.getTime() + dto.durationWeeks * WEEK_MS);
+
+        const overlap = await tx.sprint.findFirst({
+          where: {
+            boardId: board.id,
+            startsAt: { lt: endsAt },
+            endsAt: { gt: startsAt },
+          },
+          select: { id: true },
+        });
+        if (overlap) {
+          throw new ConflictException(t('board.SPRINT_OVERLAP'));
+        }
 
         const sprint = await tx.sprint.create({
           data: {
@@ -166,16 +221,14 @@ export class BoardService {
             number,
             name: `Sprint ${number}`,
             startsAt,
-            endsAt: new Date(
-              startsAt.getTime() + dto.durationWeeks * WEEK_MS,
-            ),
+            endsAt,
             durationWeeks: dto.durationWeeks,
           },
         });
 
-        if (carryOver && current) {
+        if (dto.carryOver !== false && last) {
           const counts: Partial<Record<IssueStatus, number>> = {};
-          const data = current.items
+          const data = last.items
             .filter((item) => item.issue.status !== IssueStatus.DONE)
             .map((item) => {
               const status = item.issue.status;
@@ -195,12 +248,12 @@ export class BoardService {
         }
       });
     } catch (e) {
-      // El índice único parcial impide dos sprints activos a la vez
+      // Dos altas con la misma fecha a la vez: el índice único decide
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'
       ) {
-        throw new ConflictException(t('board.SPRINT_ACTIVE_EXISTS'));
+        throw new ConflictException(t('board.SPRINT_OVERLAP'));
       }
       throw e;
     }
@@ -209,7 +262,11 @@ export class BoardService {
   }
 
   async addIssue(user: AuthUser, projectId: string, dto: AddBoardIssueDto) {
-    const { sprint } = await this.requireActiveSprint(user, projectId);
+    const { sprint } = await this.requireEditableSprint(
+      user,
+      projectId,
+      dto.sprintId,
+    );
 
     const issue = await this.db.issue.findFirst({
       where: { id: dto.issueId, projectId },
@@ -223,8 +280,7 @@ export class BoardService {
       },
       select: { id: true },
     });
-    if (existing)
-      throw new ConflictException(t('board.ISSUE_IN_SPRINT'));
+    if (existing) throw new ConflictException(t('board.ISSUE_IN_SPRINT'));
 
     const position = await this.db.sprintItem.count({
       where: { sprintId: sprint.id, issue: { status: issue.status } },
@@ -239,18 +295,26 @@ export class BoardService {
       },
     });
 
-    return this.getBoard(user, projectId);
+    return this.getBoard(user, projectId, sprint.id);
   }
 
-  async removeIssue(user: AuthUser, projectId: string, issueId: string) {
-    const { sprint } = await this.requireActiveSprint(user, projectId);
+  async removeIssue(
+    user: AuthUser,
+    projectId: string,
+    sprintId: string,
+    issueId: string,
+  ) {
+    const { sprint } = await this.requireEditableSprint(
+      user,
+      projectId,
+      sprintId,
+    );
 
     const item = await this.db.sprintItem.findUnique({
       where: { sprintId_issueId: { sprintId: sprint.id, issueId } },
       include: { issue: { select: { status: true } } },
     });
-    if (!item)
-      throw new NotFoundException(t('board.ISSUE_NOT_IN_SPRINT'));
+    if (!item) throw new NotFoundException(t('board.ISSUE_NOT_IN_SPRINT'));
 
     await this.db.$transaction(async (tx) => {
       await tx.sprintItem.delete({ where: { id: item.id } });
@@ -263,7 +327,7 @@ export class BoardService {
       await this.renumber(tx, rest);
     });
 
-    return this.getBoard(user, projectId);
+    return this.getBoard(user, projectId, sprint.id);
   }
 
   async moveIssue(
@@ -272,17 +336,17 @@ export class BoardService {
     issueId: string,
     dto: MoveBoardIssueDto,
   ) {
-    const { board, sprint } = await this.requireActiveSprint(
+    const { board, sprint } = await this.requireEditableSprint(
       user,
       projectId,
+      dto.sprintId,
     );
 
     const item = await this.db.sprintItem.findUnique({
       where: { sprintId_issueId: { sprintId: sprint.id, issueId } },
       include: { issue: { select: { status: true } } },
     });
-    if (!item)
-      throw new NotFoundException(t('board.ISSUE_NOT_IN_SPRINT'));
+    if (!item) throw new NotFoundException(t('board.ISSUE_NOT_IN_SPRINT'));
 
     const from = item.issue.status;
     const to = dto.status;
@@ -346,7 +410,7 @@ export class BoardService {
       }
     });
 
-    return this.getBoard(user, projectId);
+    return this.getBoard(user, projectId, sprint.id);
   }
 
   private async renumber(
@@ -417,27 +481,26 @@ export class BoardService {
     }
   }
 
-  private async findActiveSprint(boardId: string) {
-    return this.db.sprint.findFirst({
-      where: { boardId, status: SprintStatus.ACTIVE },
-      orderBy: { number: 'desc' },
-    });
-  }
-
-  private async getActiveSprintContext(
-    user: AuthUser,
-    projectId: string,
-  ) {
+  private async requireBoard(user: AuthUser, projectId: string) {
     await this.getProjectOrFail(projectId);
     const board = await this.getOrCreateBoard(user.tenantId, projectId);
     return { board };
   }
 
-  private async requireActiveSprint(user: AuthUser, projectId: string) {
-    const { board } = await this.getActiveSprintContext(user, projectId);
-    const sprint = await this.findActiveSprint(board.id);
-    if (!sprint) {
-      throw new BadRequestException(t('board.SPRINT_NOT_FOUND'));
+  // Un sprint que ya terminó es solo lectura.
+  private async requireEditableSprint(
+    user: AuthUser,
+    projectId: string,
+    sprintId: string,
+  ) {
+    const { board } = await this.requireBoard(user, projectId);
+    const sprint = await this.db.sprint.findFirst({
+      where: { id: sprintId, boardId: board.id },
+      select: { ...sprintSelect, id: true },
+    });
+    if (!sprint) throw new NotFoundException(t('board.SPRINT_NOT_FOUND'));
+    if (sprint.endsAt <= new Date()) {
+      throw new BadRequestException(t('board.SPRINT_CLOSED'));
     }
     return { board, sprint };
   }

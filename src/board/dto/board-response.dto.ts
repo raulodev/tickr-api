@@ -1,6 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IssueStatus, SprintStatus } from '../../generated/prisma/client.js';
+import { IssueStatus } from '../../generated/prisma/client.js';
 import { BoardCardDto } from './board-card.dto.js';
+
+// Se calcula con las fechas: no se guarda en la base.
+export const SPRINT_STATES = ['PLANNED', 'ACTIVE', 'COMPLETED'] as const;
+export type SprintState = (typeof SPRINT_STATES)[number];
 
 export class BoardProjectDto {
   @ApiProperty() id!: string;
@@ -15,8 +19,8 @@ export class BoardSprintDto {
   @ApiProperty({ type: String, format: 'date-time' }) startsAt!: Date;
   @ApiProperty({ type: String, format: 'date-time' }) endsAt!: Date;
   @ApiProperty() durationWeeks!: number;
-  @ApiProperty({ enum: SprintStatus, enumName: 'SprintStatus' })
-  status!: SprintStatus;
+  @ApiProperty({ enum: SPRINT_STATES, enumName: 'SprintState' })
+  state!: SprintState;
 }
 
 export class BoardColumnDto {
@@ -44,6 +48,12 @@ export class BoardResponseDto {
 
   @ApiProperty({ type: BoardSprintDto, nullable: true })
   sprint!: BoardSprintDto | null;
+
+  @ApiProperty({ type: [BoardSprintDto], description: 'Todos los sprints' })
+  sprints!: BoardSprintDto[];
+
+  @ApiProperty({ type: String, nullable: true, description: 'Sprint de hoy' })
+  currentSprintId!: string | null;
 
   @ApiProperty({ type: [BoardColumnDto] }) columns!: BoardColumnDto[];
   @ApiProperty({ type: BoardWipDto }) wip!: BoardWipDto;

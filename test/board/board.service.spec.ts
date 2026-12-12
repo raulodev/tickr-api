@@ -49,7 +49,6 @@ vi.mock('../generated/prisma/client', () => {
       SECURITY: 'SECURITY',
       CHORE: 'CHORE',
     },
-    SprintStatus: { ACTIVE: 'ACTIVE', COMPLETED: 'COMPLETED' },
   };
 });
 
@@ -57,7 +56,7 @@ describe('BoardService', () => {
   let service: BoardService;
 
   const tx = {
-    sprint: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+    sprint: { findFirst: vi.fn(), create: vi.fn() },
     sprintItem: {
       findMany: vi.fn(),
       update: vi.fn(),
@@ -71,7 +70,7 @@ describe('BoardService', () => {
   const db = {
     project: { findUnique: vi.fn() },
     agileBoard: { upsert: vi.fn(), findUnique: vi.fn() },
-    sprint: { findFirst: vi.fn() },
+    sprint: { findFirst: vi.fn(), findMany: vi.fn() },
     sprintItem: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -85,6 +84,16 @@ describe('BoardService', () => {
   const user = { sub: 'user-1', tenantId: 'tenant-1', role: Role.MEMBER };
   const project = { id: 'project-1', name: 'Tickr', key: 'TKR' };
   const board = { id: 'board-1', wipLimit: 10 };
+
+  const sprintRow = (overrides: Record<string, unknown> = {}) => ({
+    id: 'sprint-1',
+    number: 1,
+    name: 'Sprint 1',
+    startsAt: new Date('2026-12-01T00:00:00Z'),
+    endsAt: new Date('2026-12-15T00:00:00Z'),
+    durationWeeks: 2,
+    ...overrides,
+  });
 
   const issueRow = (status: string) => ({
     id: 'issue-1',
@@ -116,6 +125,7 @@ describe('BoardService', () => {
     db.$transaction.mockImplementation((cb) => cb(tx));
     db.project.findUnique.mockResolvedValue(project);
     db.agileBoard.upsert.mockResolvedValue(board);
+    db.sprint.findMany.mockResolvedValue([]);
     db.sprint.findFirst.mockResolvedValue(null);
     db.sprintItem.findMany.mockResolvedValue([]);
     db.issue.findMany.mockResolvedValue([]);
@@ -139,6 +149,8 @@ describe('BoardService', () => {
       });
       expect(result.project).toEqual(project);
       expect(result.sprint).toBeNull();
+      expect(result.sprints).toEqual([]);
+      expect(result.currentSprintId).toBeNull();
       expect(result.columns.map((column) => column.status)).toEqual([
         'OPEN',
         'IN_PROGRESS',
@@ -156,20 +168,78 @@ describe('BoardService', () => {
       });
     });
 
+    it('abre el sprint que contiene la fecha de hoy', async () => {
+      db.sprint.findMany.mockResolvedValue([
+        sprintRow({
+          id: 'sprint-1',
+          number: 1,
+          startsAt: new Date('2026-11-01T00:00:00Z'),
+          endsAt: new Date('2026-11-15T00:00:00Z'),
+        }),
+        sprintRow({ id: 'sprint-2', number: 2 }),
+        sprintRow({
+          id: 'sprint-3',
+          number: 3,
+          startsAt: new Date('2027-01-01T00:00:00Z'),
+          endsAt: new Date('2027-01-15T00:00:00Z'),
+        }),
+      ]);
+
+      const result = await service.getBoard(user, 'project-1');
+
+      expect(result.sprint?.id).toBe('sprint-2');
+      expect(result.currentSprintId).toBe('sprint-2');
+      expect(result.sprints).toEqual([
+        expect.objectContaining({ id: 'sprint-1', state: 'COMPLETED' }),
+        expect.objectContaining({ id: 'sprint-2', state: 'ACTIVE' }),
+        expect.objectContaining({ id: 'sprint-3', state: 'PLANNED' }),
+      ]);
+      expect(db.sprintItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { sprintId: 'sprint-2' } }),
+      );
+    });
+
+    it('abre el sprint pedido aunque no sea el actual', async () => {
+      const sprints = [
+        sprintRow({
+          id: 'sprint-1',
+          number: 1,
+          startsAt: new Date('2026-11-01T00:00:00Z'),
+          endsAt: new Date('2026-11-15T00:00:00Z'),
+        }),
+        sprintRow({ id: 'sprint-2', number: 2 }),
+      ];
+      db.sprint.findMany.mockResolvedValue(sprints);
+
+      const result = await service.getBoard(user, 'project-1', 'sprint-1');
+
+      expect(result.sprint).toMatchObject({ id: 'sprint-1', state: 'COMPLETED' });
+      expect(result.currentSprintId).toBe('sprint-2');
+      expect(db.sprintItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { sprintId: 'sprint-1' } }),
+      );
+    });
+
+    it('lanza 404 si el sprint pedido no existe', async () => {
+      db.sprint.findMany.mockResolvedValue([sprintRow()]);
+
+      await expect(
+        service.getBoard(user, 'project-1', 'no-existe'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
     it('agrupa las tarjetas por estado con su posición y cuenta solo el WIP activo', async () => {
-      db.sprint.findFirst.mockResolvedValue({
-        id: 'sprint-1',
-        number: 2,
-        name: 'Sprint 2',
-        startsAt: new Date('2026-01-01'),
-        endsAt: new Date('2026-01-15'),
-        durationWeeks: 2,
-        status: 'ACTIVE',
-      });
+      db.sprint.findMany.mockResolvedValue([sprintRow({ number: 2 })]);
       db.sprintItem.findMany.mockResolvedValue([
         { position: 0, issue: issueRow('IN_PROGRESS') },
-        { position: 1, issue: { ...issueRow('TO_VERIFY'), id: 'issue-2', number: 13 } },
-        { position: 0, issue: { ...issueRow('DONE'), id: 'issue-3', number: 14 } },
+        {
+          position: 1,
+          issue: { ...issueRow('TO_VERIFY'), id: 'issue-2', number: 13 },
+        },
+        {
+          position: 0,
+          issue: { ...issueRow('DONE'), id: 'issue-3', number: 14 },
+        },
       ]);
 
       const result = await service.getBoard(user, 'project-1');
@@ -188,7 +258,7 @@ describe('BoardService', () => {
     });
 
     it('marca el límite cuando el WIP llega a 10 y el aviso desde 8', async () => {
-      db.sprint.findFirst.mockResolvedValue({ id: 'sprint-1', number: 1 });
+      db.sprint.findMany.mockResolvedValue([sprintRow()]);
       db.sprintItem.findMany.mockResolvedValue(
         Array.from({ length: 10 }, (_, index) => ({
           position: index,
@@ -220,7 +290,11 @@ describe('BoardService', () => {
       );
 
       const near = await service.getBoard(user, 'project-1');
-      expect(near.wip).toMatchObject({ count: 8, nearLimit: true, atLimit: false });
+      expect(near.wip).toMatchObject({
+        count: 8,
+        nearLimit: true,
+        atLimit: false,
+      });
     });
 
     it('lanza 404 si el proyecto no existe o es de otra organización', async () => {
@@ -233,9 +307,11 @@ describe('BoardService', () => {
     });
   });
 
-  describe('startSprint', () => {
-    const activeSprint = {
+  describe('createSprint', () => {
+    const lastSprint = {
       id: 'sprint-1',
+      number: 1,
+      endsAt: new Date('2026-12-20T00:00:00Z'),
       items: [
         { issueId: 'issue-1', position: 0, issue: { status: 'IN_PROGRESS' } },
         { issueId: 'issue-2', position: 1, issue: { status: 'DONE' } },
@@ -244,46 +320,63 @@ describe('BoardService', () => {
     };
 
     beforeEach(() => {
-      db.sprint.findFirst.mockResolvedValue({ id: 'sprint-1' });
       tx.sprint.findFirst
-        .mockResolvedValueOnce(activeSprint)
-        .mockResolvedValueOnce({ number: 3 });
-      tx.sprint.create.mockResolvedValue({ id: 'sprint-4', number: 4 });
+        .mockResolvedValueOnce(lastSprint)
+        .mockResolvedValueOnce(null);
+      tx.sprint.create.mockResolvedValue({ id: 'sprint-2', number: 2 });
       vi.spyOn(service, 'getBoard').mockResolvedValue({} as never);
     });
 
-    it('cierra el sprint activo, crea el siguiente y trae los pendientes', async () => {
-      await service.startSprint(user, 'project-1', {
+    it('crea el siguiente sprint vacío sin cerrar el anterior', async () => {
+      await service.createSprint(user, 'project-1', {
+        durationWeeks: 2,
+        carryOver: false,
+      });
+
+      expect(tx.sprint.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenantId: 'tenant-1',
+          boardId: 'board-1',
+          number: 2,
+          name: 'Sprint 2',
+          durationWeeks: 2,
+        }),
+      });
+      expect(tx.sprintItem.createMany).not.toHaveBeenCalled();
+    });
+
+    it('usa la fecha pedida y calcula el fin', async () => {
+      await service.createSprint(user, 'project-1', {
+        startsAt: '2027-01-04',
+        durationWeeks: 3,
+        carryOver: false,
+      });
+
+      expect(tx.sprint.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          startsAt: new Date('2027-01-04T00:00:00Z'),
+          endsAt: new Date('2027-01-25T00:00:00Z'),
+        }),
+      });
+    });
+
+    it('trae los pendientes del sprint anterior', async () => {
+      await service.createSprint(user, 'project-1', {
         durationWeeks: 2,
         carryOver: true,
       });
 
-      expect(tx.sprint.update).toHaveBeenCalledWith({
-        where: { id: 'sprint-1' },
-        data: { status: 'COMPLETED' },
-      });
-      expect(tx.sprint.create).toHaveBeenCalledWith({
-        data: {
-          tenantId: 'tenant-1',
-          boardId: 'board-1',
-          number: 4,
-          name: 'Sprint 4',
-          startsAt: expect.any(Date),
-          endsAt: expect.any(Date),
-          durationWeeks: 2,
-        },
-      });
       expect(tx.sprintItem.createMany).toHaveBeenCalledWith({
         data: [
           {
             tenantId: 'tenant-1',
-            sprintId: 'sprint-4',
+            sprintId: 'sprint-2',
             issueId: 'issue-1',
             position: 0,
           },
           {
             tenantId: 'tenant-1',
-            sprintId: 'sprint-4',
+            sprintId: 'sprint-2',
             issueId: 'issue-3',
             position: 1,
           },
@@ -291,27 +384,37 @@ describe('BoardService', () => {
       });
     });
 
-    it('deja el tablero vacío si no se traen pendientes', async () => {
-      await service.startSprint(user, 'project-1', {
-        durationWeeks: 1,
-        carryOver: false,
-      });
+    it('rechaza con 409 un sprint que se cruza con otro', async () => {
+      tx.sprint.findFirst
+        .mockReset()
+        .mockResolvedValueOnce(lastSprint)
+        .mockResolvedValueOnce({ id: 'sprint-1' });
 
-      expect(tx.sprintItem.createMany).not.toHaveBeenCalled();
+      await expect(
+        service.createSprint(user, 'project-1', {
+          startsAt: '2026-12-10',
+          durationWeeks: 2,
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(tx.sprint.create).not.toHaveBeenCalled();
     });
 
-    it('convierte la violación del índice único en 409', async () => {
+    it('convierte la fecha duplicada en 409', async () => {
       db.$transaction.mockRejectedValue(prismaError('P2002'));
 
       await expect(
-        service.startSprint(user, 'project-1', { durationWeeks: 1 }),
+        service.createSprint(user, 'project-1', { durationWeeks: 1 }),
       ).rejects.toThrow(ConflictException);
     });
   });
 
   describe('addIssue', () => {
+    const dto = { issueId: 'issue-1', sprintId: 'sprint-1' };
+
     beforeEach(() => {
-      db.sprint.findFirst.mockResolvedValue({ id: 'sprint-1' });
+      db.sprint.findFirst.mockResolvedValue(
+        sprintRow({ endsAt: new Date('2099-01-01T00:00:00Z') }),
+      );
       vi.spyOn(service, 'getBoard').mockResolvedValue({} as never);
     });
 
@@ -320,7 +423,7 @@ describe('BoardService', () => {
       db.sprintItem.findUnique.mockResolvedValue(null);
       db.sprintItem.count.mockResolvedValue(2);
 
-      await service.addIssue(user, 'project-1', { issueId: 'issue-1' });
+      await service.addIssue(user, 'project-1', dto);
 
       expect(db.issue.findFirst).toHaveBeenCalledWith({
         where: { id: 'issue-1', projectId: 'project-1' },
@@ -340,32 +443,47 @@ describe('BoardService', () => {
       db.issue.findFirst.mockResolvedValue({ id: 'issue-1', status: 'OPEN' });
       db.sprintItem.findUnique.mockResolvedValue({ id: 'item-1' });
 
-      await expect(
-        service.addIssue(user, 'project-1', { issueId: 'issue-1' }),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.addIssue(user, 'project-1', dto)).rejects.toThrow(
+        ConflictException,
+      );
       expect(db.sprintItem.create).not.toHaveBeenCalled();
     });
 
     it('rechaza una tarea de otro proyecto', async () => {
       db.issue.findFirst.mockResolvedValue(null);
 
-      await expect(
-        service.addIssue(user, 'project-1', { issueId: 'issue-1' }),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.addIssue(user, 'project-1', dto)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
-    it('exige un sprint activo', async () => {
+    it('lanza 404 si el sprint no existe', async () => {
       db.sprint.findFirst.mockResolvedValue(null);
 
-      await expect(
-        service.addIssue(user, 'project-1', { issueId: 'issue-1' }),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.addIssue(user, 'project-1', dto)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('rechaza con 400 un sprint terminado', async () => {
+      db.sprint.findFirst.mockResolvedValue(
+        sprintRow({ endsAt: new Date('2020-01-01T00:00:00Z') }),
+      );
+
+      await expect(service.addIssue(user, 'project-1', dto)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
   describe('removeIssue', () => {
+    beforeEach(() => {
+      db.sprint.findFirst.mockResolvedValue(
+        sprintRow({ endsAt: new Date('2099-01-01T00:00:00Z') }),
+      );
+    });
+
     it('saca la tarjeta y renumera su columna', async () => {
-      db.sprint.findFirst.mockResolvedValue({ id: 'sprint-1' });
       db.sprintItem.findUnique.mockResolvedValue({
         id: 'item-1',
         issue: { status: 'OPEN' },
@@ -376,7 +494,7 @@ describe('BoardService', () => {
       ]);
       vi.spyOn(service, 'getBoard').mockResolvedValue({} as never);
 
-      await service.removeIssue(user, 'project-1', 'issue-1');
+      await service.removeIssue(user, 'project-1', 'sprint-1', 'issue-1');
 
       expect(tx.sprintItem.delete).toHaveBeenCalledWith({
         where: { id: 'item-1' },
@@ -392,18 +510,19 @@ describe('BoardService', () => {
     });
 
     it('lanza 404 si la tarea no está en el sprint', async () => {
-      db.sprint.findFirst.mockResolvedValue({ id: 'sprint-1' });
       db.sprintItem.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.removeIssue(user, 'project-1', 'issue-1'),
+        service.removeIssue(user, 'project-1', 'sprint-1', 'issue-1'),
       ).rejects.toThrow('board.ISSUE_NOT_IN_SPRINT');
     });
   });
 
   describe('moveIssue', () => {
     beforeEach(() => {
-      db.sprint.findFirst.mockResolvedValue({ id: 'sprint-1' });
+      db.sprint.findFirst.mockResolvedValue(
+        sprintRow({ endsAt: new Date('2099-01-01T00:00:00Z') }),
+      );
       vi.spyOn(service, 'getBoard').mockResolvedValue({} as never);
     });
 
@@ -416,9 +535,10 @@ describe('BoardService', () => {
 
       await expect(
         service.moveIssue(user, 'project-1', 'issue-1', {
+          sprintId: 'sprint-1',
           status: 'IN_PROGRESS',
           position: 0,
-        } as never),
+        }),
       ).rejects.toThrow(UnprocessableEntityException);
       expect(db.$transaction).not.toHaveBeenCalled();
     });
@@ -434,9 +554,10 @@ describe('BoardService', () => {
         .mockResolvedValueOnce([{ id: 'item-4' }]);
 
       await service.moveIssue(user, 'project-1', 'issue-1', {
+        sprintId: 'sprint-1',
         status: 'IN_PROGRESS',
         position: 1,
-      } as never);
+      });
 
       expect(tx.issue.update).toHaveBeenCalledWith({
         where: { id: 'issue-1' },
@@ -481,9 +602,10 @@ describe('BoardService', () => {
       ]);
 
       await service.moveIssue(user, 'project-1', 'issue-1', {
+        sprintId: 'sprint-1',
         status: 'OPEN',
         position: 1,
-      } as never);
+      });
 
       expect(db.sprintItem.count).not.toHaveBeenCalled();
       expect(tx.issue.update).not.toHaveBeenCalled();
@@ -503,9 +625,10 @@ describe('BoardService', () => {
 
       await expect(
         service.moveIssue(user, 'project-1', 'issue-1', {
+          sprintId: 'sprint-1',
           status: 'DONE',
           position: 0,
-        } as never),
+        }),
       ).rejects.toThrow('board.ISSUE_NOT_IN_SPRINT');
     });
   });
