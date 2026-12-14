@@ -257,6 +257,49 @@ describe('BoardService', () => {
       expect(result.wip).toMatchObject({ count: 2, atLimit: false });
     });
 
+    it('filtra las tarjetas de un responsable y deja el WIP y el backlog completos', async () => {
+      db.sprint.findMany.mockResolvedValue([sprintRow()]);
+      db.sprintItem.findMany.mockResolvedValue([
+        {
+          position: 0,
+          issue: { ...issueRow('IN_PROGRESS'), assigneeId: 'user-1' },
+        },
+        {
+          position: 1,
+          issue: {
+            ...issueRow('IN_PROGRESS'),
+            id: 'issue-2',
+            number: 13,
+            assigneeId: 'user-2',
+          },
+        },
+        {
+          position: 0,
+          issue: { ...issueRow('DONE'), id: 'issue-3', number: 14 },
+        },
+      ]);
+      db.issue.findMany.mockResolvedValue([
+        { ...issueRow('OPEN'), id: 'issue-9', number: 20 },
+      ]);
+
+      const result = await service.getBoard(
+        user,
+        'project-1',
+        undefined,
+        'user-1',
+      );
+
+      expect(result.columns[1].count).toBe(1);
+      expect(result.columns[1].cards).toEqual([
+        expect.objectContaining({ key: 'TKR-12', position: 0 }),
+      ]);
+      expect(result.columns[3].count).toBe(0);
+      expect(result.totalCards).toBe(1);
+      // El WIP y el backlog no dependen del filtro
+      expect(result.wip).toMatchObject({ count: 2 });
+      expect(result.backlog).toHaveLength(1);
+    });
+
     it('marca el límite cuando el WIP llega a 10 y el aviso desde 8', async () => {
       db.sprint.findMany.mockResolvedValue([sprintRow()]);
       db.sprintItem.findMany.mockResolvedValue(

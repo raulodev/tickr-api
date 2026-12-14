@@ -107,7 +107,12 @@ const toSprint = (sprint: SprintRow, now = new Date()) => ({
 export class BoardService {
   constructor(@InjectTenantDb() private db: ScopedPrismaClient) {}
 
-  async getBoard(user: AuthUser, projectId: string, sprintId?: string) {
+  async getBoard(
+    user: AuthUser,
+    projectId: string,
+    sprintId?: string,
+    assigneeId?: string,
+  ) {
     const project = await this.getProjectOrFail(projectId);
     const board = await this.getOrCreateBoard(user.tenantId, projectId);
     const now = new Date();
@@ -140,17 +145,20 @@ export class BoardService {
         })
       : [];
 
+    // El filtro por responsable es solo de la vista: el WIP mide el sprint entero.
+    const visible = assigneeId
+      ? items.filter((item) => item.issue.assigneeId === assigneeId)
+      : items;
+
     const columns = STATUSES.map((status) => {
-      const cards = items
+      const cards = visible
         .filter((item) => item.issue.status === status)
         .map((item) => ({ ...toCard(item.issue), position: item.position }));
 
       return { status, count: cards.length, cards };
     });
 
-    const wip = columns
-      .filter((column) => isActiveStatus(column.status))
-      .reduce((total, column) => total + column.count, 0);
+    const wip = items.filter((item) => isActiveStatus(item.issue.status)).length;
 
     return {
       project,
@@ -166,7 +174,7 @@ export class BoardService {
         nearLimit: wip >= WIP_WARNING,
         atLimit: wip >= board.wipLimit,
       },
-      totalCards: items.length,
+      totalCards: visible.length,
       backlog: await this.listBacklog(projectId, selected?.id),
     };
   }

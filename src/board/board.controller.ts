@@ -49,13 +49,20 @@ export class BoardController {
     required: false,
     description: 'Sprint que se muestra. Sin valor, el sprint de hoy.',
   })
+  @ApiQuery({
+    name: 'assigneeId',
+    required: false,
+    description: 'Muestra solo las tareas de este responsable.',
+  })
   getBoard(
     @CurrentUser() user: AuthUser,
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Query('sprintId', new ParseUUIDPipe({ optional: true }))
     sprintId?: string,
+    @Query('assigneeId', new ParseUUIDPipe({ optional: true }))
+    assigneeId?: string,
   ) {
-    return this.boards.getBoard(user, projectId, sprintId);
+    return this.boards.getBoard(user, projectId, sprintId, assigneeId);
   }
 
   @Post('sprints')
