@@ -19,7 +19,7 @@ import { MoveBoardIssueDto } from './dto/move-board-issue.dto.js';
 
 const userSelect = { id: true, name: true, email: true } as const;
 
-// Las columnas salen del enum, en este orden. No se guardan en la base.
+// The columns come from the enum, in this order. They are not stored in the database.
 const STATUSES: IssueStatus[] = [
   IssueStatus.OPEN,
   IssueStatus.IN_PROGRESS,
@@ -27,7 +27,7 @@ const STATUSES: IssueStatus[] = [
   IssueStatus.DONE,
 ];
 
-// El WIP cuenta solo el trabajo en curso: OPEN es la cola y DONE ya salió.
+// WIP counts only work in progress: OPEN is the queue and DONE has already left.
 const ACTIVE_STATUSES: IssueStatus[] = [
   IssueStatus.IN_PROGRESS,
   IssueStatus.TO_VERIFY,
@@ -80,7 +80,7 @@ const toCard = ({ project, ...issue }: IssueCardRow) => ({
 const isActiveStatus = (status: IssueStatus) =>
   ACTIVE_STATUSES.includes(status);
 
-// La fecha de inicio se guarda a las 00:00 UTC del día elegido.
+// The start date is stored at 00:00 UTC of the chosen day.
 const startOfDay = (value: Date | string) => {
   const date = new Date(value);
   return new Date(
@@ -88,7 +88,7 @@ const startOfDay = (value: Date | string) => {
   );
 };
 
-// El estado sale de las fechas: nunca queda desactualizado.
+// The state comes from the dates: it never becomes outdated.
 const sprintState = (
   sprint: Pick<SprintRow, 'startsAt' | 'endsAt'>,
   now = new Date(),
@@ -126,7 +126,7 @@ export class BoardService {
     const current =
       sprints.find((sprint) => sprintState(sprint, now) === 'ACTIVE') ?? null;
 
-    // Sin sprint pedido se abre el de hoy; si no hay, el último iniciado.
+    // Without a requested sprint, today's sprint opens; if there is none, the last one started.
     const selected = sprintId
       ? sprints.find((sprint) => sprint.id === sprintId)
       : (current ??
@@ -145,7 +145,7 @@ export class BoardService {
         })
       : [];
 
-    // El filtro por responsable es solo de la vista: el WIP mide el sprint entero.
+    // The assignee filter is only for the view: WIP measures the whole sprint.
     const visible = assigneeId
       ? items.filter((item) => item.issue.assigneeId === assigneeId)
       : items;
@@ -256,7 +256,7 @@ export class BoardService {
         }
       });
     } catch (e) {
-      // Dos altas con la misma fecha a la vez: el índice único decide
+      // Two creations with the same date at once: the unique index decides
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'
@@ -360,7 +360,7 @@ export class BoardService {
     const to = dto.status;
     const changed = from !== to;
 
-    // El tope WIP solo se revisa al entrar a una columna activa
+    // The WIP limit is only checked when entering an active column
     if (changed && isActiveStatus(to) && !isActiveStatus(from)) {
       const wip = await this.db.sprintItem.count({
         where: {
@@ -397,7 +397,7 @@ export class BoardService {
       await this.renumber(tx, ids.map((id) => ({ id })));
 
       if (changed) {
-        // Cierra el hueco que deja la tarjeta en su columna anterior
+        // Closes the gap that the card leaves in its previous column
         const source = await tx.sprintItem.findMany({
           where: { sprintId: sprint.id, issue: { status: from } },
           select: { id: true },
@@ -474,7 +474,7 @@ export class BoardService {
         select: { id: true, wipLimit: true },
       });
     } catch (e) {
-      // Dos primeras cargas a la vez: la restricción única decide y se lee
+      // Two first loads at once: the unique constraint decides and the row is read
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'
@@ -495,7 +495,7 @@ export class BoardService {
     return { board };
   }
 
-  // Un sprint que ya terminó es solo lectura.
+  // A sprint that already ended is read-only.
   private async requireEditableSprint(
     user: AuthUser,
     projectId: string,

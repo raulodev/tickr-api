@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IssueStatus } from '../../generated/prisma/client.js';
 import { BoardCardDto } from './board-card.dto.js';
 
-// Se calcula con las fechas: no se guarda en la base.
+// It is computed from the dates: it is not stored in the database.
 export const SPRINT_STATES = ['PLANNED', 'ACTIVE', 'COMPLETED'] as const;
 export type SprintState = (typeof SPRINT_STATES)[number];
 
@@ -34,11 +34,11 @@ export class BoardColumnDto {
 }
 
 export class BoardWipDto {
-  @ApiProperty({ description: 'Tarjetas en columnas activas' }) count!: number;
+  @ApiProperty({ description: 'Cards in active columns' }) count!: number;
   @ApiProperty() limit!: number;
-  @ApiProperty({ description: 'Hay aviso: se acerca al límite' })
+  @ApiProperty({ description: 'Warning: the limit is close' })
   nearLimit!: boolean;
-  @ApiProperty({ description: 'Se alcanzó el límite' }) atLimit!: boolean;
+  @ApiProperty({ description: 'The limit was reached' }) atLimit!: boolean;
 }
 
 export class BoardResponseDto {
@@ -49,16 +49,16 @@ export class BoardResponseDto {
   @ApiProperty({ type: BoardSprintDto, nullable: true })
   sprint!: BoardSprintDto | null;
 
-  @ApiProperty({ type: [BoardSprintDto], description: 'Todos los sprints' })
+  @ApiProperty({ type: [BoardSprintDto], description: 'All sprints' })
   sprints!: BoardSprintDto[];
 
-  @ApiProperty({ type: String, nullable: true, description: 'Sprint de hoy' })
+  @ApiProperty({ type: String, nullable: true, description: "Today's sprint" })
   currentSprintId!: string | null;
 
   @ApiProperty({ type: [BoardColumnDto] }) columns!: BoardColumnDto[];
   @ApiProperty({ type: BoardWipDto }) wip!: BoardWipDto;
   @ApiProperty() totalCards!: number;
 
-  @ApiProperty({ type: [BoardCardDto], description: 'Issues fuera del sprint' })
+  @ApiProperty({ type: [BoardCardDto], description: 'Issues outside the sprint' })
   backlog!: BoardCardDto[];
 }

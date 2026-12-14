@@ -51,7 +51,7 @@ export class CommentService {
         include,
       });
     } catch (e) {
-      // P2003: la incidencia desapareció entre la comprobación y la escritura (la clave compuesta lo detecta)
+      // P2003: the issue disappeared between the check and the write (the composite key detects it)
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2003'

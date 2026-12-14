@@ -54,7 +54,7 @@ describe('Comments (e2e)', () => {
       .set(bearer(token))
       .send({ body });
 
-  /** Org A (admin + Ana como miembro) con una incidencia, y org B (admin) */
+  /** Org A (admin + Ana as member) with an issue, and org B (admin) */
   const setup = async () => {
     const adminA = await loginUser('admin-a@test.com');
     const adminB = await loginUser('admin-b@test.com');
@@ -125,7 +125,7 @@ describe('Comments (e2e)', () => {
     await app.close();
   });
 
-  it('responde 401 sin token', async () => {
+  it('responds 401 without a token', async () => {
     await api().get(`/api/issues/${unknownId}/comments`).expect(401);
     await api()
       .patch(`/api/comments/${unknownId}`)
@@ -133,8 +133,8 @@ describe('Comments (e2e)', () => {
       .expect(401);
   });
 
-  describe('crear y listar', () => {
-    it('un miembro comenta y el comentario aparece en el listado con su autor', async () => {
+  describe('create and list', () => {
+    it('a member comments and the comment appears in the list with its author', async () => {
       const { memberA, anaId, issueId } = await setup();
 
       const created = await addComment(
@@ -157,14 +157,14 @@ describe('Comments (e2e)', () => {
       expect(list.body.meta).toEqual({ total: 1, page: 1, limit: 20 });
     });
 
-    it('recorta los espacios del texto', async () => {
+    it('trims the spaces from the text', async () => {
       const { adminA, issueId } = await setup();
 
-      const res = await addComment(adminA, issueId, '   hola   ').expect(201);
-      expect(res.body.body).toBe('hola');
+      const res = await addComment(adminA, issueId, '   hello   ').expect(201);
+      expect(res.body.body).toBe('hello');
     });
 
-    it('rechaza comentarios vacíos o demasiado largos y traduce el error', async () => {
+    it('rejects empty or too long comments and translates the error', async () => {
       const { adminA, issueId } = await setup();
 
       await addComment(adminA, issueId, '').expect(400);
@@ -182,9 +182,9 @@ describe('Comments (e2e)', () => {
       expect(JSON.stringify(res.body)).toContain('no puede estar vacío');
     });
 
-    it('lista del más antiguo al más reciente y pagina', async () => {
+    it('lists from newest to oldest and paginates', async () => {
       const { adminA, issueId } = await setup();
-      for (const text of ['uno', 'dos', 'tres']) {
+      for (const text of ['one', 'two', 'three']) {
         await addComment(adminA, issueId, text).expect(201);
       }
 
@@ -193,8 +193,8 @@ describe('Comments (e2e)', () => {
         .set(bearer(adminA))
         .expect(200);
       expect(first.body.data.map((c: { body: string }) => c.body)).toEqual([
-        'uno',
-        'dos',
+        'three',
+        'two',
       ]);
 
       const second = await api()
@@ -202,19 +202,19 @@ describe('Comments (e2e)', () => {
         .set(bearer(adminA))
         .expect(200);
       expect(second.body.data.map((c: { body: string }) => c.body)).toEqual([
-        'tres',
+        'one',
       ]);
       expect(second.body.meta).toEqual({ total: 3, page: 2, limit: 2 });
     });
 
-    it('responde 404 si la incidencia no existe y 400 si el id es inválido', async () => {
+    it('responds 404 when the issue does not exist and 400 when the id is invalid', async () => {
       const { adminA } = await setup();
 
       await api()
         .get(`/api/issues/${unknownId}/comments`)
         .set(bearer(adminA))
         .expect(404);
-      await addComment(adminA, unknownId, 'hola').expect(404);
+      await addComment(adminA, unknownId, 'hello').expect(404);
       await api()
         .get('/api/issues/no-es-uuid/comments')
         .set(bearer(adminA))
@@ -222,8 +222,8 @@ describe('Comments (e2e)', () => {
     });
   });
 
-  describe('editar y borrar', () => {
-    it('el autor edita su comentario', async () => {
+  describe('edit and delete', () => {
+    it('the author edits their comment', async () => {
       const { memberA, issueId } = await setup();
       const { id } = (
         await addComment(memberA, issueId, 'Original').expect(201)
@@ -237,9 +237,9 @@ describe('Comments (e2e)', () => {
       expect(res.body.body).toBe('Editado');
     });
 
-    it('nadie más puede editarlo, ni siquiera un admin', async () => {
+    it('nobody else can edit it, not even an admin', async () => {
       const { adminA, memberA, issueId } = await setup();
-      const { id } = (await addComment(memberA, issueId, 'De Ana').expect(201))
+      const { id } = (await addComment(memberA, issueId, 'From Ana').expect(201))
         .body;
 
       await api()
@@ -249,12 +249,12 @@ describe('Comments (e2e)', () => {
         .expect(403);
 
       const intact = await prisma.comment.findUniqueOrThrow({ where: { id } });
-      expect(intact.body).toBe('De Ana');
+      expect(intact.body).toBe('From Ana');
     });
 
-    it('el autor borra el suyo y un admin borra el de otro', async () => {
+    it('the author deletes their own and an admin deletes the one of another user', async () => {
       const { adminA, memberA, issueId } = await setup();
-      const own = (await addComment(memberA, issueId, 'Mío').expect(201)).body
+      const own = (await addComment(memberA, issueId, 'Mine').expect(201)).body
         .id as string;
       const other = (
         await addComment(memberA, issueId, 'Moderable').expect(201)
@@ -272,10 +272,10 @@ describe('Comments (e2e)', () => {
       expect(await prisma.comment.count()).toBe(0);
     });
 
-    it('un miembro no puede borrar el comentario de otro', async () => {
+    it('a member cannot delete the comment of another user', async () => {
       const { adminA, memberA, issueId } = await setup();
       const { id } = (
-        await addComment(adminA, issueId, 'Del admin').expect(201)
+        await addComment(adminA, issueId, 'From the admin').expect(201)
       ).body;
 
       await api()
@@ -285,7 +285,7 @@ describe('Comments (e2e)', () => {
       expect(await prisma.comment.count()).toBe(1);
     });
 
-    it('responde 404 si el comentario no existe', async () => {
+    it('responds 404 when the comment does not exist', async () => {
       const { adminA } = await setup();
 
       await api()
@@ -299,10 +299,10 @@ describe('Comments (e2e)', () => {
         .expect(404);
     });
 
-    it('al borrar la incidencia se borran sus comentarios', async () => {
+    it('deleting the issue deletes its comments', async () => {
       const { adminA, issueId } = await setup();
-      await addComment(adminA, issueId, 'uno').expect(201);
-      await addComment(adminA, issueId, 'dos').expect(201);
+      await addComment(adminA, issueId, 'one').expect(201);
+      await addComment(adminA, issueId, 'two').expect(201);
 
       await api()
         .delete(`/api/issues/${issueId}`)
@@ -313,8 +313,8 @@ describe('Comments (e2e)', () => {
     });
   });
 
-  describe('aislamiento entre organizaciones', () => {
-    it('otra organización no puede ver ni crear comentarios en la incidencia', async () => {
+  describe('isolation between organizations', () => {
+    it('another organization cannot see or create comments on the issue', async () => {
       const { adminA, adminB, issueId } = await setup();
       await addComment(adminA, issueId, 'Privado').expect(201);
 
@@ -326,7 +326,7 @@ describe('Comments (e2e)', () => {
       expect(await prisma.comment.count()).toBe(1);
     });
 
-    it('otra organización no puede editar ni borrar el comentario', async () => {
+    it('another organization cannot edit or delete the comment', async () => {
       const { adminA, adminB, issueId } = await setup();
       const { id } = (await addComment(adminA, issueId, 'Privado').expect(201))
         .body;
@@ -342,10 +342,10 @@ describe('Comments (e2e)', () => {
       expect(intact.body).toBe('Privado');
     });
 
-    it('la base de datos rechaza un comentario que cruce organizaciones', async () => {
+    it('the database rejects a comment that crosses organizations', async () => {
       const { issueId, tenantB, adminBId } = await setup();
 
-      // Escritura directa, sin pasar por la aplicación: la clave compuesta (tenantId, issueId) lo impide
+      // Direct write, bypassing the app: the composite key (tenantId, issueId) prevents it
       await expect(
         prisma.comment.create({
           data: {

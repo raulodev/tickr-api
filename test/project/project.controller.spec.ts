@@ -7,7 +7,7 @@ import { RolesGuard } from '../../src/auth/roles.guard.js';
 import { ROLES_KEY } from '../../src/auth/roles.decorator.js';
 import { Role } from '../../src/generated/prisma/client.js';
 
-// Evita cargar el cliente real de Prisma
+// Avoids loading the real Prisma client
 vi.mock('../generated/prisma/client', () => ({
   Role: { ADMIN: 'ADMIN', MEMBER: 'MEMBER' },
   PrismaClient: class {},
@@ -49,8 +49,8 @@ describe('ProjectController', () => {
     controller = module.get(ProjectController);
   });
 
-  describe('delegación en el servicio', () => {
-    it('list pasa la paginación y devuelve la respuesta del servicio', async () => {
+  describe('delegation to the service', () => {
+    it('list passes pagination and returns the service response', async () => {
       const response = {
         data: [project],
         meta: { total: 1, page: 2, limit: 10 },
@@ -63,7 +63,7 @@ describe('ProjectController', () => {
       expect(result).toEqual(response);
     });
 
-    it('findOne pasa el id y devuelve el proyecto', async () => {
+    it('findOne passes the id and returns the project', async () => {
       projects.findOne.mockResolvedValue(project);
 
       const result = await controller.findOne('project-1');
@@ -72,7 +72,7 @@ describe('ProjectController', () => {
       expect(result).toEqual(project);
     });
 
-    it('create usa el tenantId del usuario autenticado, no su id', async () => {
+    it('create uses the tenantId of the authenticated user, not their id', async () => {
       const dto = { name: 'Tickr', key: 'TKR' };
       projects.create.mockResolvedValue(project);
 
@@ -82,7 +82,7 @@ describe('ProjectController', () => {
       expect(result).toEqual(project);
     });
 
-    it('update pasa el id y los datos', async () => {
+    it('update passes the id and the data', async () => {
       const dto = { name: 'Renombrado' };
       projects.update.mockResolvedValue({ ...project, ...dto });
 
@@ -92,14 +92,14 @@ describe('ProjectController', () => {
       expect(result).toEqual({ ...project, name: 'Renombrado' });
     });
 
-    it('remove pasa el id y no devuelve contenido', async () => {
+    it('remove passes the id and returns no content', async () => {
       projects.remove.mockResolvedValue(undefined);
 
       await expect(controller.remove('project-1')).resolves.toBeUndefined();
       expect(projects.remove).toHaveBeenCalledWith('project-1');
     });
 
-    it('propaga los errores del servicio sin transformarlos', async () => {
+    it('propagates service errors without transforming them', async () => {
       const error = new Error('fallo');
       projects.findOne.mockRejectedValue(error);
 
@@ -107,19 +107,19 @@ describe('ProjectController', () => {
     });
   });
 
-  describe('permisos declarados', () => {
+  describe('declared permissions', () => {
     const rolesOf = (handler: keyof ProjectController) =>
       Reflect.getMetadata(ROLES_KEY, ProjectController.prototype[handler]);
 
     it.each(['create', 'update', 'remove'] as const)(
-      '%s exige el rol ADMIN',
+      '%s requires the ADMIN role',
       (handler) => {
         expect(rolesOf(handler)).toEqual([Role.ADMIN]);
       },
     );
 
     it.each(['list', 'findOne'] as const)(
-      '%s está abierto a cualquier miembro',
+      '%s is open to any member',
       (handler) => {
         expect(rolesOf(handler)).toBeUndefined();
       },

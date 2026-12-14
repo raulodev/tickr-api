@@ -4,7 +4,7 @@ import { i18nValidationMessage } from 'nestjs-i18n';
 import { IssueStatus } from '../../generated/prisma/client.js';
 
 export class MoveBoardIssueDto {
-  @ApiProperty({ description: 'Sprint donde se mueve la tarea' })
+  @ApiProperty({ description: 'Sprint where the task moves' })
   @IsUUID('all', { message: i18nValidationMessage('validation.ID_INVALID') })
   sprintId: string;
 

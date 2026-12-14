@@ -143,7 +143,7 @@ export class TenantService {
       });
       if (!target) throw new NotFoundException(t('tenant.MEMBER_NOT_FOUND'));
 
-      if (target.role === dto.role) return toMember(target); // sin cambios
+      if (target.role === dto.role) return toMember(target); // no change
 
       if (target.role === Role.ADMIN) {
         const admins = await tx.membership.count({
@@ -161,8 +161,8 @@ export class TenantService {
     });
   }
 
-  /** Serializa los cambios de miembros de una organización:
-   * evita dejarla sin administradores por concurrencia */
+  /** Serializes member changes in an organization:
+   * it prevents leaving it without administrators under concurrency */
   private lockTenant(tx: Prisma.TransactionClient, tenantId: string) {
     return tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
   }

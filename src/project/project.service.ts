@@ -30,7 +30,7 @@ export class ProjectService {
   }
 
   async findOne(id: string) {
-    // Un id de otro tenant tampoco se encuentra: la extensión filtra por el tenant activo
+    // An id from another tenant is not found either: the extension filters by the active tenant
     const project = await this.db.project.findUnique({ where: { id } });
     if (!project) throw new NotFoundException(t('project.NOT_FOUND'));
     return project;
@@ -42,7 +42,7 @@ export class ProjectService {
         data: { name: dto.name, key: dto.key, tenantId },
       });
     } catch (e) {
-      // La restricción única (tenantId, key) es la garantía real, incluso con peticiones simultáneas
+      // The unique constraint (tenantId, key) is the real guarantee, even with concurrent requests
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'

@@ -1,8 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IssueListItemDto } from '../../issue/dto/issue-list-item.dto.js';
 
-// Una tarjeta reutiliza los datos del issue; solo agrega su orden en la columna.
+// A card reuses the issue data; it only adds its order inside the column.
 export class BoardCardDto extends IssueListItemDto {
-  @ApiProperty({ required: false, description: 'Orden dentro de la columna' })
+  @ApiProperty({ required: false, description: 'Order inside the column' })
   position?: number;
 }

@@ -124,7 +124,7 @@ export class AuthService {
       throw new UnauthorizedException(t('auth.INVALID_REFRESH_TOKEN'));
 
     if (stored.revokedAt) {
-      // Un token ya usado o revocado que vuelve a presentarse: posible robo. Se cierra toda la sesión.
+      // A used or revoked token that comes back: possible theft. The whole session is closed.
       await this.revokeFamily(stored.familyId);
       throw new UnauthorizedException(t('auth.INVALID_REFRESH_TOKEN'));
     }
@@ -132,19 +132,19 @@ export class AuthService {
       throw new UnauthorizedException(t('auth.INVALID_REFRESH_TOKEN'));
     }
 
-    // La organización se resuelve antes de consumir el token: si falla, el cliente puede reintentar
+    // The organization is resolved before consuming the token: if it fails, the client can retry
     const membership = await this.resolveMembership(
       stored.userId,
       dto.tenantId,
     );
 
-    // Rotación atómica: solo una petición puede consumir este token
+    // Atomic rotation: only one request can consume this token
     const refresh_token = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.refreshToken.updateMany({
         where: { id: stored.id, revokedAt: null },
         data: { revokedAt: new Date() },
       });
-      if (count === 0) return null; // otra petición lo consumió primero
+      if (count === 0) return null; // another request consumed it first
       return this.createRefreshToken(tx, stored.userId, stored.familyId);
     });
 
@@ -158,7 +158,7 @@ export class AuthService {
     };
   }
 
-  /** Cierra la sesión a la que pertenece el token. Idempotente: un token desconocido no es un error. */
+  /** Closes the session that the token belongs to. Idempotent: an unknown token is not an error. */
   async logout(refreshToken: string) {
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: hashToken(refreshToken) },

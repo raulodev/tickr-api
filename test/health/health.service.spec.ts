@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HealthService } from '../../src/health/health.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 
-// Evita cargar el cliente real de Prisma
+// Avoids loading the real Prisma client
 vi.mock('../generated/prisma/client', () => ({ PrismaClient: class {} }));
 
 describe('HealthService', () => {
@@ -28,7 +28,7 @@ describe('HealthService', () => {
     vi.useRealTimers();
   });
 
-  it('informa ok cuando la base de datos responde', async () => {
+  it('reports ok when the database responds', async () => {
     prisma.$queryRaw.mockResolvedValue([{ '?column?': 1 }]);
 
     await expect(service.checkReadiness()).resolves.toEqual({
@@ -38,7 +38,7 @@ describe('HealthService', () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
-  it('informa error cuando la consulta falla, la registra y no filtra el detalle', async () => {
+  it('reports error when the query fails, logs it and does not leak the detail', async () => {
     prisma.$queryRaw.mockRejectedValue(
       new Error('password authentication failed for user "raul"'),
     );
@@ -50,9 +50,9 @@ describe('HealthService', () => {
     expect(logError).toHaveBeenCalledTimes(1);
   });
 
-  it('informa error si la base de datos no responde antes del timeout', async () => {
+  it('reports error when the database does not respond before the timeout', async () => {
     vi.useFakeTimers();
-    prisma.$queryRaw.mockReturnValue(new Promise(() => {})); // nunca resuelve
+    prisma.$queryRaw.mockReturnValue(new Promise(() => {})); // never resolves
 
     const pending = service.checkReadiness(2000);
     await vi.advanceTimersByTimeAsync(2000);
@@ -64,7 +64,7 @@ describe('HealthService', () => {
     expect(logError).toHaveBeenCalledTimes(1);
   });
 
-  it('no deja temporizadores pendientes cuando la consulta responde a tiempo', async () => {
+  it('leaves no pending timers when the query responds in time', async () => {
     vi.useFakeTimers();
     prisma.$queryRaw.mockResolvedValue([{ '?column?': 1 }]);
 

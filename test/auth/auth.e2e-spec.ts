@@ -67,7 +67,7 @@ describe('Auth login (e2e)', () => {
     await app.close();
   });
 
-  it('crea una cuenta y devuelve tokens y la organización inicial', async () => {
+  it('creates an account and returns tokens and the initial organization', async () => {
     const response = await login(credentials).expect(200);
 
     expect(getProvider).toHaveBeenCalledWith('GITHUB');
@@ -99,7 +99,7 @@ describe('Auth login (e2e)', () => {
     );
   });
 
-  it('crea una sola cuenta al iniciar sesión de nuevo', async () => {
+  it('creates only one account when logging in again', async () => {
     await login(credentials).expect(200);
     const secondLogin = await login(credentials).expect(200);
 
@@ -108,7 +108,7 @@ describe('Auth login (e2e)', () => {
     expect(secondLogin.body.refresh_token).toEqual(expect.any(String));
   });
 
-  it('rechaza credenciales que el proveedor no valida y no crea una cuenta', async () => {
+  it('rejects credentials that the provider does not validate and creates no account', async () => {
     isCredentialsValid.mockResolvedValue(false);
 
     await login(credentials).expect(403);
@@ -117,13 +117,13 @@ describe('Auth login (e2e)', () => {
     expect(await prisma.tenant.count()).toBe(0);
   });
 
-  it('rechaza un cuerpo de login inválido', async () => {
+  it('rejects an invalid login body', async () => {
     await login({ email: 'invalid-email' }).expect(400);
 
     expect(await prisma.user.count()).toBe(0);
   });
 
-  it('el access token permite consultar la identidad y organización de la sesión', async () => {
+  it('the access token allows querying the identity and organization of the session', async () => {
     const { body } = await login(credentials).expect(200);
 
     const response = await api()

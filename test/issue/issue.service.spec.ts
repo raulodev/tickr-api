@@ -6,8 +6,8 @@ import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { TENANT_DB } from '../../src/prisma/tenant-db.provider.js';
 import { Prisma, Role } from '../../src/generated/prisma/client.js';
 
-// Evita cargar el cliente real de Prisma. Los enums deben estar porque los DTOs
-// los usan en @IsEnum al cargarse el módulo.
+// Avoids loading the real Prisma client. The enums must be present because the DTOs
+// use them in @IsEnum when the module loads.
 vi.mock('../generated/prisma/client', () => {
   class PrismaClientKnownRequestError extends Error {
     code: string;
@@ -96,7 +96,7 @@ describe('IssueService', () => {
     assignee: { select: userSelect },
   };
 
-  // Fila tal como la devuelve Prisma (con el include del proyecto y usuarios)
+  // Row as Prisma returns it (with the project and user includes)
   const issueRow = {
     id: 'issue-1',
     tenantId: 'tenant-1',
@@ -115,11 +115,11 @@ describe('IssueService', () => {
     reporter: { id: 'user-1', name: 'Ana', email: 'ana@example.com' },
     assignee: null,
   };
-  // Respuesta esperada: sin el objeto project y con la clave visible
+  // Expected response: without the project object and with the visible key
   const { project: _project, ...issueFields } = issueRow;
   const response = { ...issueFields, key: 'TKR-12' };
 
-  // La lista no incluye la descripción.
+  // The list does not include the description.
   const { description: _description, ...listFields } = issueRow;
   const listRow = { ...listFields, project: issueRow.project };
   const { project: _listProject, ...listIssueFields } = listRow;
@@ -147,7 +147,7 @@ describe('IssueService', () => {
   });
 
   describe('list', () => {
-    it('aplica los filtros y la paginación y añade la clave visible', async () => {
+    it('applies the filters and pagination and adds the visible key', async () => {
       db.issue.findMany.mockResolvedValue([listRow]);
       db.issue.count.mockResolvedValue(7);
 
@@ -184,7 +184,7 @@ describe('IssueService', () => {
       expect(result.data[0]).not.toHaveProperty('description');
     });
 
-    it('sin filtros no restringe la búsqueda', async () => {
+    it('without filters it does not restrict the query', async () => {
       db.issue.findMany.mockResolvedValue([]);
       db.issue.count.mockResolvedValue(0);
 
@@ -196,7 +196,7 @@ describe('IssueService', () => {
       );
     });
 
-    it('con q combina la búsqueda de texto con el resto de filtros', async () => {
+    it('with q it combines the text search with the other filters', async () => {
       db.issue.findMany.mockResolvedValue([]);
       db.issue.count.mockResolvedValue(0);
 
@@ -226,7 +226,7 @@ describe('IssueService', () => {
   });
 
   describe('findOne', () => {
-    it('devuelve la incidencia con su clave', async () => {
+    it('returns the issue with its key', async () => {
       db.issue.findUnique.mockResolvedValue(issueRow);
 
       await expect(service.findOne('issue-1')).resolves.toEqual(response);
@@ -236,7 +236,7 @@ describe('IssueService', () => {
       });
     });
 
-    it('lanza NotFoundException si no existe', async () => {
+    it('throws NotFoundException when it does not exist', async () => {
       db.issue.findUnique.mockResolvedValue(null);
 
       await expect(service.findOne('no-existe')).rejects.toThrow(
@@ -256,7 +256,7 @@ describe('IssueService', () => {
       priority: 'HIGH',
     } as never;
 
-    it('incrementa el contador del proyecto y usa ese número', async () => {
+    it('increments the project counter and uses that number', async () => {
       tx.project.update.mockResolvedValue({ issueCounter: 12 });
       tx.issue.create.mockResolvedValue(issueRow);
 
@@ -284,7 +284,7 @@ describe('IssueService', () => {
       expect(result).toEqual(response);
     });
 
-    it('reserva el número antes de crear la incidencia', async () => {
+    it('reserves the number before creating the issue', async () => {
       tx.project.update.mockResolvedValue({ issueCounter: 1 });
       tx.issue.create.mockResolvedValue(issueRow);
 
@@ -295,22 +295,22 @@ describe('IssueService', () => {
       );
     });
 
-    it('registra como autor al usuario y como organización la del token', async () => {
+    it('records the user as author and the token organization as organization', async () => {
       tx.project.update.mockResolvedValue({ issueCounter: 1 });
       tx.issue.create.mockResolvedValue(issueRow);
 
       await service.create(
-        { ...user, sub: 'otro-user', tenantId: 'otro-tenant' },
+        { ...user, sub: 'other-user', tenantId: 'other-tenant' },
         dto,
       );
 
       expect(tx.issue.create.mock.calls[0][0].data).toMatchObject({
-        reporterId: 'otro-user',
-        tenantId: 'otro-tenant',
+        reporterId: 'other-user',
+        tenantId: 'other-tenant',
       });
     });
 
-    it('no consulta la membresía si no hay responsable', async () => {
+    it('does not query the membership when there is no assignee', async () => {
       tx.project.update.mockResolvedValue({ issueCounter: 1 });
       tx.issue.create.mockResolvedValue(issueRow);
 
@@ -319,7 +319,7 @@ describe('IssueService', () => {
       expect(prisma.membership.findUnique).not.toHaveBeenCalled();
     });
 
-    it('acepta como responsable a un miembro de la organización', async () => {
+    it('accepts a member of the organization as assignee', async () => {
       prisma.membership.findUnique.mockResolvedValue({ id: 'membership-2' });
       tx.project.update.mockResolvedValue({ issueCounter: 1 });
       tx.issue.create.mockResolvedValue({ ...issueRow, assigneeId: 'user-2' });
@@ -335,7 +335,7 @@ describe('IssueService', () => {
       expect(tx.issue.create.mock.calls[0][0].data.assigneeId).toBe('user-2');
     });
 
-    it('lanza BadRequestException si el responsable no es miembro y no abre la transacción', async () => {
+    it('throws BadRequestException when the assignee is not a member and does not open the transaction', async () => {
       prisma.membership.findUnique.mockResolvedValue(null);
 
       await expect(
@@ -347,7 +347,7 @@ describe('IssueService', () => {
       expect(db.$transaction).not.toHaveBeenCalled();
     });
 
-    it('lanza NotFoundException si el proyecto no existe o es de otra organización (P2025)', async () => {
+    it('throws NotFoundException when the project does not exist or belongs to another organization (P2025)', async () => {
       db.$transaction.mockRejectedValue(prismaError('P2025'));
 
       await expect(service.create(user, dto)).rejects.toThrow(
@@ -358,14 +358,14 @@ describe('IssueService', () => {
       );
     });
 
-    it('relanza los demás errores sin convertirlos', async () => {
+    it('rethrows the other errors without converting them', async () => {
       const error = prismaError('P2002');
       db.$transaction.mockRejectedValue(error);
 
       await expect(service.create(user, dto)).rejects.toBe(error);
     });
 
-    it('registra el evento CREATED en la misma transacción', async () => {
+    it('records the CREATED event in the same transaction', async () => {
       tx.project.update.mockResolvedValue({ issueCounter: 12 });
       tx.issue.create.mockResolvedValue(issueRow);
 
@@ -390,16 +390,16 @@ describe('IssueService', () => {
     beforeEach(() => {
       db.issue.findUnique.mockResolvedValue(issueRow); // existencia (getOrFail)
       tx.issue.update.mockResolvedValue(updatedRow);
-      tx.issue.findUniqueOrThrow.mockResolvedValue(issueRow); // valores vigentes tras el bloqueo
+      tx.issue.findUniqueOrThrow.mockResolvedValue(issueRow); // current values after the lock
     });
 
-    it('actualiza los campos permitidos y devuelve la incidencia con su clave', async () => {
+    it('updates the allowed fields and returns the issue with its key', async () => {
       const result = await service.update(user, 'issue-1', {
         title: 'Nuevo',
         status: 'DONE',
       } as never);
 
-      expect(tx.issue.update).toHaveBeenCalledTimes(2); // bloqueo + actualización real
+      expect(tx.issue.update).toHaveBeenCalledTimes(2); // lock + real update
       expect(lastUpdate()).toEqual({
         where: { id: 'issue-1' },
         data: expect.objectContaining({ title: 'Nuevo', status: 'DONE' }),
@@ -413,7 +413,7 @@ describe('IssueService', () => {
       expect(result).not.toHaveProperty('project');
     });
 
-    it('bloquea la fila antes de leer los valores vigentes y de escribir', async () => {
+    it('locks the row before reading the current values and before writing', async () => {
       await service.update(user, 'issue-1', { title: 'Nuevo' } as never);
 
       const [lock, write] = tx.issue.update.mock.invocationCallOrder;
@@ -422,7 +422,7 @@ describe('IssueService', () => {
       expect(read).toBeLessThan(write);
     });
 
-    it('registra un evento por cada campo seguido que cambia, con autor y valores', async () => {
+    it('records an event for each tracked field that changes, with author and values', async () => {
       await service.update(user, 'issue-1', {
         title: 'Nuevo',
         status: 'DONE',
@@ -449,7 +449,7 @@ describe('IssueService', () => {
       ]);
     });
 
-    it('no escribe eventos si solo cambian título o descripción, o el valor es el mismo', async () => {
+    it('writes no events when only title or description change, or the value is the same', async () => {
       await service.update(user, 'issue-1', {
         title: 'Nuevo',
         description: 'Texto',
@@ -459,7 +459,7 @@ describe('IssueService', () => {
       expect(tx.issueEvent.createMany).not.toHaveBeenCalled();
     });
 
-    it('compara con el valor vigente tras el bloqueo, no con el leído antes', async () => {
+    it('compares with the current value after the lock, not with the one read before', async () => {
       tx.issue.findUniqueOrThrow.mockResolvedValue({
         ...issueRow,
         status: 'IN_PROGRESS',
@@ -473,13 +473,13 @@ describe('IssueService', () => {
       });
     });
 
-    it('ignora number, projectId, reporterId y tenantId aunque lleguen en los datos', async () => {
+    it('ignores number, projectId, reporterId and tenantId even when they come in the data', async () => {
       await service.update(user, 'issue-1', {
         title: 'Nuevo',
         number: 99,
-        projectId: 'otro-proyecto',
-        reporterId: 'otro-user',
-        tenantId: 'otro-tenant',
+        projectId: 'other-project',
+        reporterId: 'other-user',
+        tenantId: 'other-tenant',
       } as never);
 
       for (const field of ['number', 'projectId', 'reporterId', 'tenantId']) {
@@ -487,7 +487,7 @@ describe('IssueService', () => {
       }
     });
 
-    it('lanza NotFoundException y no abre la transacción si la incidencia no existe', async () => {
+    it('throws NotFoundException and does not open the transaction when the issue does not exist', async () => {
       db.issue.findUnique.mockResolvedValue(null);
 
       await expect(
@@ -497,7 +497,7 @@ describe('IssueService', () => {
       expect(prisma.membership.findUnique).not.toHaveBeenCalled();
     });
 
-    it('convierte P2025 en 404 si la incidencia desaparece durante la transacción', async () => {
+    it('converts P2025 into 404 when the issue disappears during the transaction', async () => {
       db.$transaction.mockRejectedValue(prismaError('P2025'));
 
       await expect(
@@ -505,7 +505,7 @@ describe('IssueService', () => {
       ).rejects.toThrow('issue.NOT_FOUND');
     });
 
-    it('valida que el nuevo responsable sea miembro y no abre la transacción', async () => {
+    it('validates that the new assignee is a member and does not open the transaction', async () => {
       prisma.membership.findUnique.mockResolvedValue(null);
 
       await expect(
@@ -514,7 +514,7 @@ describe('IssueService', () => {
       expect(db.$transaction).not.toHaveBeenCalled();
     });
 
-    it('asigna a un miembro válido y registra el cambio de responsable', async () => {
+    it('assigns a valid member and records the assignee change', async () => {
       prisma.membership.findUnique.mockResolvedValue({ id: 'membership-2' });
       tx.issue.findUniqueOrThrow.mockResolvedValue({
         ...issueRow,
@@ -534,7 +534,7 @@ describe('IssueService', () => {
       });
     });
 
-    it('assigneeId null quita al responsable sin consultar membresías y lo registra', async () => {
+    it('assigneeId null removes the assignee without querying memberships and records it', async () => {
       tx.issue.findUniqueOrThrow.mockResolvedValue({
         ...issueRow,
         assigneeId: 'user-3',
@@ -551,7 +551,7 @@ describe('IssueService', () => {
     });
   });
   describe('remove', () => {
-    it('elimina la incidencia existente', async () => {
+    it('deletes the existing issue', async () => {
       db.issue.findUnique.mockResolvedValue(issueRow);
       db.issue.delete.mockResolvedValue(issueRow);
 
@@ -561,7 +561,7 @@ describe('IssueService', () => {
       });
     });
 
-    it('lanza NotFoundException y no borra si no existe', async () => {
+    it('throws NotFoundException and does not delete when it does not exist', async () => {
       db.issue.findUnique.mockResolvedValue(null);
 
       await expect(service.remove('no-existe')).rejects.toThrow(
@@ -580,7 +580,7 @@ describe('IssueService', () => {
       newValue: 'DONE',
     };
 
-    it('devuelve la página pedida, del más reciente al más antiguo', async () => {
+    it('returns the requested page, from newest to oldest', async () => {
       db.issue.findUnique.mockResolvedValue(issueRow);
       db.issueEvent.findMany.mockResolvedValue([event]);
       db.issueEvent.count.mockResolvedValue(9);
@@ -603,7 +603,7 @@ describe('IssueService', () => {
       });
     });
 
-    it('lanza NotFoundException y no consulta eventos si la incidencia no existe', async () => {
+    it('throws NotFoundException and does not query events when the issue does not exist', async () => {
       db.issue.findUnique.mockResolvedValue(null);
 
       await expect(

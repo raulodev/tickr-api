@@ -8,7 +8,7 @@ import { RolesGuard } from '../../src/auth/roles.guard.js';
 import { ROLES_KEY } from '../../src/auth/roles.decorator.js';
 import { Role } from '../../src/generated/prisma/client.js';
 
-// Evita cargar el cliente real de Prisma
+// Avoids loading the real Prisma client
 vi.mock('../generated/prisma/client', () => ({
   Prisma: {},
   PrismaClient: class {},
@@ -44,8 +44,8 @@ describe('CommentController', () => {
     controller = module.get(CommentController);
   });
 
-  describe('delegación en el servicio', () => {
-    it('list pasa el id de la incidencia y la paginación', async () => {
+  describe('delegation to the service', () => {
+    it('list passes the issue id and the pagination', async () => {
       const response = {
         data: [comment],
         meta: { total: 1, page: 2, limit: 10 },
@@ -61,7 +61,7 @@ describe('CommentController', () => {
       expect(result).toEqual(response);
     });
 
-    it('create pasa el usuario, la incidencia y el DTO', async () => {
+    it('create passes the user, the issue and the DTO', async () => {
       const dto = { body: 'Hola' };
       comments.create.mockResolvedValue(comment);
 
@@ -71,7 +71,7 @@ describe('CommentController', () => {
       expect(result).toEqual(comment);
     });
 
-    it('update pasa el usuario, el id del comentario y el DTO', async () => {
+    it('update passes the user, the comment id and the DTO', async () => {
       const dto = { body: 'Editado' };
       comments.update.mockResolvedValue({ ...comment, body: 'Editado' });
 
@@ -81,7 +81,7 @@ describe('CommentController', () => {
       expect(result).toEqual({ ...comment, body: 'Editado' });
     });
 
-    it('remove pasa el usuario y el id, y no devuelve contenido', async () => {
+    it('remove passes the user and the id, and returns no content', async () => {
       comments.remove.mockResolvedValue(undefined);
 
       await expect(
@@ -90,7 +90,7 @@ describe('CommentController', () => {
       expect(comments.remove).toHaveBeenCalledWith(user, 'comment-1');
     });
 
-    it('propaga los errores del servicio sin transformarlos', async () => {
+    it('propagates service errors without transforming them', async () => {
       const error = new Error('fallo');
       comments.list.mockRejectedValue(error);
 
@@ -100,15 +100,15 @@ describe('CommentController', () => {
     });
   });
 
-  describe('rutas y códigos de respuesta', () => {
+  describe('routes and response codes', () => {
     const proto = CommentController.prototype;
-    // 'path' y 'method' son las claves de metadatos que Nest guarda con @Get, @Post, etc.
+    // 'path' and 'method' are the metadata keys that Nest stores with @Get, @Post, etc.
     const route = (handler: keyof CommentController) => ({
       path: Reflect.getMetadata('path', proto[handler]),
       method: Reflect.getMetadata('method', proto[handler]),
     });
 
-    it('expone las rutas esperadas', () => {
+    it('exposes the expected routes', () => {
       expect(route('list')).toEqual({
         path: 'issues/:issueId/comments',
         method: RequestMethod.GET,
@@ -127,13 +127,13 @@ describe('CommentController', () => {
       });
     });
 
-    it('el borrado responde 204', () => {
+    it('delete responds 204', () => {
       expect(Reflect.getMetadata('__httpCode__', proto.remove)).toBe(204);
     });
   });
 
-  describe('permisos declarados', () => {
-    // Los permisos dependen de la autoría y los decide el servicio, no @Roles
+  describe('declared permissions', () => {
+    // Permissions depend on authorship and the service decides them, not @Roles
     it.each(['list', 'create', 'update', 'remove'] as const)(
       '%s no declara roles',
       (handler) => {

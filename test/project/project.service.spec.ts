@@ -5,7 +5,7 @@ import { ProjectService } from '../../src/project/project.service.js';
 import { TENANT_DB } from '../../src/prisma/tenant-db.provider.js';
 import { Prisma } from '../../src/generated/prisma/client.js';
 
-// Evita cargar el cliente real de Prisma; el servicio solo necesita esta clase de error
+// Avoids loading the real Prisma client; the service only needs this error class
 vi.mock('../generated/prisma/client', () => {
   class PrismaClientKnownRequestError extends Error {
     code: string;
@@ -63,7 +63,7 @@ describe('ProjectService', () => {
   });
 
   describe('list', () => {
-    it('devuelve la página pedida con su metadata', async () => {
+    it('returns the requested page with its metadata', async () => {
       db.project.findMany.mockResolvedValue([project]);
       db.project.count.mockResolvedValue(25);
 
@@ -80,7 +80,7 @@ describe('ProjectService', () => {
       });
     });
 
-    it('en la primera página no salta ningún registro', async () => {
+    it('skips no record on the first page', async () => {
       db.project.findMany.mockResolvedValue([]);
       db.project.count.mockResolvedValue(0);
 
@@ -97,7 +97,7 @@ describe('ProjectService', () => {
   });
 
   describe('findOne', () => {
-    it('devuelve el proyecto', async () => {
+    it('returns the project', async () => {
       db.project.findUnique.mockResolvedValue(project);
 
       await expect(service.findOne('project-1')).resolves.toEqual(project);
@@ -106,13 +106,13 @@ describe('ProjectService', () => {
       });
     });
 
-    it('lanza NotFoundException si no existe', async () => {
+    it('throws NotFoundException when it does not exist', async () => {
       db.project.findUnique.mockResolvedValue(null);
 
       await expect(service.findOne('no-existe')).rejects.toThrow(
         NotFoundException,
       );
-      // Fuera de una petición real, la traducción devuelve la clave
+      // Outside a real request, the translation returns the key
       await expect(service.findOne('no-existe')).rejects.toThrow(
         'project.NOT_FOUND',
       );
@@ -122,7 +122,7 @@ describe('ProjectService', () => {
   describe('create', () => {
     const dto = { name: 'Tickr', key: 'TKR' };
 
-    it('crea el proyecto con el tenantId indicado', async () => {
+    it('creates the project with the given tenantId', async () => {
       db.project.create.mockResolvedValue(project);
 
       const result = await service.create('tenant-1', dto);
@@ -133,7 +133,7 @@ describe('ProjectService', () => {
       expect(result).toEqual(project);
     });
 
-    it('lanza ConflictException si la clave ya existe (P2002)', async () => {
+    it('throws ConflictException when the key already exists (P2002)', async () => {
       db.project.create.mockRejectedValue(prismaError('P2002'));
 
       await expect(service.create('tenant-1', dto)).rejects.toThrow(
@@ -144,15 +144,15 @@ describe('ProjectService', () => {
       );
     });
 
-    it('relanza los demás errores de Prisma sin convertirlos', async () => {
+    it('rethrows other Prisma errors without converting them', async () => {
       const error = prismaError('P2003');
       db.project.create.mockRejectedValue(error);
 
       await expect(service.create('tenant-1', dto)).rejects.toBe(error);
     });
 
-    it('relanza los errores inesperados', async () => {
-      const error = new Error('conexión perdida');
+    it('rethrows unexpected errors', async () => {
+      const error = new Error('connection lost');
       db.project.create.mockRejectedValue(error);
 
       await expect(service.create('tenant-1', dto)).rejects.toBe(error);
@@ -160,7 +160,7 @@ describe('ProjectService', () => {
   });
 
   describe('update', () => {
-    it('actualiza solo el nombre', async () => {
+    it('updates only the name', async () => {
       db.project.findUnique.mockResolvedValue(project);
       db.project.update.mockResolvedValue({ ...project, name: 'Renombrado' });
 
@@ -173,11 +173,11 @@ describe('ProjectService', () => {
       expect(result.name).toBe('Renombrado');
     });
 
-    it('no toca la clave aunque llegue en los datos', async () => {
+    it('does not touch the key even when it comes in the data', async () => {
       db.project.findUnique.mockResolvedValue(project);
       db.project.update.mockResolvedValue(project);
 
-      // Simula un cuerpo que se hubiera colado sin pasar por el DTO
+      // Simulates a body that slipped through without the DTO
       await service.update('project-1', { name: 'X', key: 'ZZ' } as never);
 
       expect(db.project.update).toHaveBeenCalledWith({
@@ -186,7 +186,7 @@ describe('ProjectService', () => {
       });
     });
 
-    it('lanza NotFoundException y no actualiza si el proyecto no existe', async () => {
+    it('throws NotFoundException and does not update when the project does not exist', async () => {
       db.project.findUnique.mockResolvedValue(null);
 
       await expect(service.update('no-existe', { name: 'X' })).rejects.toThrow(
@@ -197,7 +197,7 @@ describe('ProjectService', () => {
   });
 
   describe('remove', () => {
-    it('elimina el proyecto existente', async () => {
+    it('deletes the existing project', async () => {
       db.project.findUnique.mockResolvedValue(project);
       db.project.delete.mockResolvedValue(project);
 
@@ -207,7 +207,7 @@ describe('ProjectService', () => {
       });
     });
 
-    it('lanza NotFoundException y no borra si el proyecto no existe', async () => {
+    it('throws NotFoundException and does not delete when the project does not exist', async () => {
       db.project.findUnique.mockResolvedValue(null);
 
       await expect(service.remove('no-existe')).rejects.toThrow(

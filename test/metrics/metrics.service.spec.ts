@@ -61,7 +61,7 @@ describe('MetricsService', () => {
     service = module.get(MetricsService);
   });
 
-  it('devuelve ceros y nulos cuando la organización no tiene issues', async () => {
+  it('returns zeros and nulls when the organization has no issues', async () => {
     const result = await service.summary(admin, query());
 
     expect(result.issues).toEqual({
@@ -95,7 +95,7 @@ describe('MetricsService', () => {
     expect(result.window.stalledDays).toBe(7);
   });
 
-  it('calcula conteos, flujo, tiempos y riesgo del alcance', async () => {
+  it('computes counts, flow, timings and risk for the scope', async () => {
     const now = Date.now();
     const ago = (ms: number) => new Date(now - ms);
 
@@ -239,21 +239,21 @@ describe('MetricsService', () => {
     ]);
   });
 
-  it('oculta la carga por persona a los miembros', async () => {
+  it('hides the workload per person from members', async () => {
     const result = await service.summary(member, query());
 
     expect(result.workload.byAssignee).toBeNull();
     expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 
-  it('lanza 404 si el proyecto no existe o es de otra organización', async () => {
+  it('throws 404 when the project does not exist or belongs to another organization', async () => {
     db.project.findUnique.mockResolvedValue(null);
 
     await expect(
-      service.summary(admin, query({ projectId: 'p-otro' })),
+      service.summary(admin, query({ projectId: 'p-other' })),
     ).rejects.toThrow(NotFoundException);
     await expect(
-      service.summary(admin, query({ projectId: 'p-otro' })),
+      service.summary(admin, query({ projectId: 'p-other' })),
     ).rejects.toThrow('project.NOT_FOUND');
   });
 });

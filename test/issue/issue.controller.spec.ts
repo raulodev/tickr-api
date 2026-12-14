@@ -7,7 +7,7 @@ import { RolesGuard } from '../../src/auth/roles.guard.js';
 import { ROLES_KEY } from '../../src/auth/roles.decorator.js';
 import { Role } from '../../src/generated/prisma/client.js';
 
-// Los enums deben estar porque los DTOs los usan en @IsEnum al cargarse el módulo
+// The enums must be present because the DTOs use them in @IsEnum when the module loads
 vi.mock('../generated/prisma/client', () => ({
   Prisma: {},
   PrismaClient: class {},
@@ -68,8 +68,8 @@ describe('IssueController', () => {
     controller = module.get(IssueController);
   });
 
-  describe('delegación en el servicio', () => {
-    it('list pasa la consulta completa y devuelve la respuesta', async () => {
+  describe('delegation to the service', () => {
+    it('list passes the whole query and returns the response', async () => {
       const query = {
         page: 2,
         limit: 10,
@@ -88,7 +88,7 @@ describe('IssueController', () => {
       expect(result).toEqual(response);
     });
 
-    it('findOne pasa el id', async () => {
+    it('findOne passes the id', async () => {
       issues.findOne.mockResolvedValue(issue);
 
       const result = await controller.findOne('issue-1');
@@ -97,7 +97,7 @@ describe('IssueController', () => {
       expect(result).toEqual(issue);
     });
 
-    it('create pasa el usuario autenticado y el DTO', async () => {
+    it('create passes the authenticated user and the DTO', async () => {
       const dto = { projectId: 'project-1', title: 'Bug' } as never;
       issues.create.mockResolvedValue(issue);
 
@@ -107,7 +107,7 @@ describe('IssueController', () => {
       expect(result).toEqual(issue);
     });
 
-    it('update pasa el usuario, el id y los datos', async () => {
+    it('update passes the user, the id and the data', async () => {
       const dto = { title: 'Nuevo' } as never;
       issues.update.mockResolvedValue({ ...issue, title: 'Nuevo' });
 
@@ -117,14 +117,14 @@ describe('IssueController', () => {
       expect(result).toEqual({ ...issue, title: 'Nuevo' });
     });
 
-    it('remove pasa el id y no devuelve contenido', async () => {
+    it('remove passes the id and returns no content', async () => {
       issues.remove.mockResolvedValue(undefined);
 
       await expect(controller.remove('issue-1')).resolves.toBeUndefined();
       expect(issues.remove).toHaveBeenCalledWith('issue-1');
     });
 
-    it('propaga los errores del servicio sin transformarlos', async () => {
+    it('propagates service errors without transforming them', async () => {
       const error = new Error('fallo');
       issues.findOne.mockRejectedValue(error);
 
@@ -132,22 +132,22 @@ describe('IssueController', () => {
     });
   });
 
-  describe('permisos declarados', () => {
+  describe('declared permissions', () => {
     const rolesOf = (handler: keyof IssueController) =>
       Reflect.getMetadata(ROLES_KEY, IssueController.prototype[handler]);
 
-    it('remove exige el rol ADMIN', () => {
+    it('remove requires the ADMIN role', () => {
       expect(rolesOf('remove')).toEqual([Role.ADMIN]);
     });
 
     it.each(['list', 'findOne', 'create', 'update', 'history'] as const)(
-      '%s está abierto a cualquier miembro',
+      '%s is open to any member',
       (handler) => {
         expect(rolesOf(handler)).toBeUndefined();
       },
     );
 
-    it('history pasa el id y la paginación', async () => {
+    it('history passes the id and the pagination', async () => {
       const response = { data: [], meta: { total: 0, page: 1, limit: 20 } };
       issues.history.mockResolvedValue(response);
 

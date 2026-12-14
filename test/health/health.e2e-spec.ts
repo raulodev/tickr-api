@@ -26,7 +26,7 @@ describe('Health (e2e)', () => {
     process.env.THROTTLE_DISABLED = 'true';
   });
 
-  it('GET /health/live responde 200 sin autenticación', async () => {
+  it('GET /health/live responds 200 without authentication', async () => {
     await createApp();
 
     const res = await api().get('/api/health/live').expect(200);
@@ -34,7 +34,7 @@ describe('Health (e2e)', () => {
     expect(res.body).toEqual({ status: 'ok' });
   });
 
-  it('GET /health/ready responde 200 con la base de datos disponible', async () => {
+  it('GET /health/ready responds 200 with the database available', async () => {
     await createApp();
 
     const res = await api().get('/api/health/ready').expect(200);
@@ -42,7 +42,7 @@ describe('Health (e2e)', () => {
     expect(res.body).toEqual({ status: 'ok', checks: { database: 'up' } });
   });
 
-  it('GET /health/ready responde 503 si la base de datos falla y no filtra el error', async () => {
+  it('GET /health/ready responds 503 when the database fails and does not leak the error', async () => {
     await createApp();
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     vi.spyOn(app.get(PrismaService), '$queryRaw').mockRejectedValue(
@@ -58,7 +58,7 @@ describe('Health (e2e)', () => {
     expect(JSON.stringify(res.body)).not.toContain('password');
   });
 
-  it('no está sujeto al límite de peticiones', async () => {
+  it('is not subject to the request limit', async () => {
     process.env.THROTTLE_DISABLED = 'false';
     process.env.THROTTLE_LIMIT = '3';
     await createApp();
@@ -66,7 +66,7 @@ describe('Health (e2e)', () => {
     for (let i = 0; i < 6; i++) {
       await api().get('/api/health/live').expect(200);
     }
-    // Comprobación de que el límite sí está activo en otras rutas
+    // Check that the limit is active on other routes
     for (let i = 0; i < 3; i++) await api().get('/api/auth/me').expect(401);
     await api().get('/api/auth/me').expect(429);
   });

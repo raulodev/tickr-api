@@ -17,7 +17,7 @@ import {
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** Redondea a un decimal; las medias y los porcentajes son más legibles así. */
+/** Rounds to one decimal place; averages and percentages are easier to read this way. */
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
 const average = (values: number[]): number | null =>
@@ -32,7 +32,7 @@ const ratio = (part: number, total: number): number | null =>
 export class MetricsService {
   constructor(
     @InjectTenantDb() private db: ScopedPrismaClient,
-    private prisma: PrismaService, // User no tiene tenant scoping: se consulta por ids ya filtrados
+    private prisma: PrismaService, // User has no tenant scoping: query it by ids already filtered
   ) {}
 
   async summary(
@@ -72,7 +72,7 @@ export class MetricsService {
         _count: true,
       }),
       this.db.issue.count({ where: { ...scope, createdAt: { gte: from } } }),
-      // Un issue hecho en la ventana: su último evento de estado hacia DONE
+      // An issue closed in the window: its last status event to DONE
       this.db.issueEvent.findMany({
         where: {
           type: 'STATUS_CHANGED',
@@ -115,7 +115,7 @@ export class MetricsService {
     const closed = statusCount.get('DONE') ?? 0;
     const total = open + inProgress + toVerify + closed;
 
-    // Fecha del último cierre por issue dentro de la ventana
+    // Date of the last close per issue inside the window
     const closedAt = new Map<string, Date>();
     for (const event of closedEvents) {
       const current = closedAt.get(event.issueId);
@@ -160,7 +160,7 @@ export class MetricsService {
         }),
       ]);
 
-    // Primera respuesta: primer comentario de cada issue creado en la ventana
+    // First response: first comment of each issue created in the window
     const firstComments = createdIssues.length
       ? await this.db.comment.groupBy({
           by: ['issueId'],
@@ -211,7 +211,7 @@ export class MetricsService {
       return !last || last < stalledCutoff;
     }).length;
 
-    // Carga por proyecto: los proyectos con issues en el alcance consultado
+    // Workload per project: projects with issues in the queried scope
     const projectIds = [...new Set(projectGroups.map((g) => g.projectId))];
     const projects = projectIds.length
       ? await this.db.project.findMany({
@@ -241,7 +241,7 @@ export class MetricsService {
       })
       .sort((a, b) => b.total - a.total);
 
-    // Carga por persona: solo administradores ven el reparto entre miembros
+    // Workload per person: only administrators see the split between members
     let byAssignee: MetricsAssigneeWorkloadDto[] | null = null;
     if (user.role === Role.ADMIN) {
       const perAssignee = new Map<

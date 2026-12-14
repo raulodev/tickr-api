@@ -120,7 +120,7 @@ model Issue {
   @@index([assigneeId])
 }
 
-// Un tablero por proyecto. Las columnas no se guardan: salen de IssueStatus.
+// One board per project. The columns are not stored: they come from IssueStatus.
 model AgileBoard {
   id        String   @id @default(uuid())
   tenantId  String
@@ -156,7 +156,7 @@ model Sprint {
   @@index([tenantId, boardId])
 }
 
-// Vincula una tarea con un sprint y guarda su orden dentro de la columna (su estado).
+// Links a task with a sprint and stores its order inside the column (its status).
 model SprintItem {
   id       String   @id @default(uuid())
   tenantId String
@@ -199,7 +199,7 @@ enum IssueEventType {
 
 model IssueEvent {
   id        String         @id @default(uuid())
-  seq       Int            @default(autoincrement()) // orden estricto de los eventos
+  seq       Int            @default(autoincrement()) // strict order of the events
   tenantId  String
   issueId   String
   actorId   String

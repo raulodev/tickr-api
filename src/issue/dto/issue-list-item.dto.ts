@@ -1,9 +1,9 @@
 import { OmitType } from '@nestjs/swagger';
 import { IssueResponseDto } from './issue-response.dto.js';
 
-// La lista omite la descripción porque puede contener imágenes en base64.
+// The list omits the description because it can contain base64 images.
 export class IssueListItemDto extends OmitType(IssueResponseDto, [
   'description',
 ] as const) {
-  // Hereda el resto de campos de IssueResponseDto.
+  // It inherits the rest of the fields from IssueResponseDto.
 }

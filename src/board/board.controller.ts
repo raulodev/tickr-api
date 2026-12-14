@@ -47,12 +47,12 @@ export class BoardController {
   @ApiQuery({
     name: 'sprintId',
     required: false,
-    description: 'Sprint que se muestra. Sin valor, el sprint de hoy.',
+    description: "Sprint that is shown. Without a value, today's sprint.",
   })
   @ApiQuery({
     name: 'assigneeId',
     required: false,
-    description: 'Muestra solo las tareas de este responsable.',
+    description: 'Shows only the tasks of this assignee.',
   })
   getBoard(
     @CurrentUser() user: AuthUser,

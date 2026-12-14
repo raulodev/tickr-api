@@ -1,6 +1,6 @@
 import { Prisma } from '../generated/prisma/client.js';
 
-/** Modelos con columna tenantId. Al crear un modelo nuevo con tenant, agrégalo aquí. */
+/** Models with a tenantId column. When you create a new model with a tenant, add it here. */
 const TENANT_MODELS: ReadonlySet<string> = new Set<Prisma.ModelName>([
   'Project',
   'Issue',
@@ -29,7 +29,7 @@ const FILTERED = new Set([
 ]);
 const CREATING = new Set(['create', 'createMany', 'createManyAndReturn']);
 
-/** Fija el tenantId; si el código pasó otro distinto, es un bug o un ataque: se rechaza. */
+/** Sets the tenantId; if the code passed a different one, it is a bug or an attack: it is rejected. */
 function stamp(data: Record<string, any>, tenantId: string) {
   if (data.tenantId !== undefined && data.tenantId !== tenantId) {
     throw new Error('Tenant mismatch: cannot write data for another tenant');
@@ -37,7 +37,7 @@ function stamp(data: Record<string, any>, tenantId: string) {
   return { ...data, tenantId };
 }
 
-/** Impide mover una fila a otro tenant desde un update. */
+/** Prevents moving a row to another tenant from an update. */
 function withoutTenantId(data?: Record<string, any>) {
   if (!data) return data;
   const { tenantId: _ignored, ...rest } = data;

@@ -53,7 +53,7 @@ describe('Issues (e2e)', () => {
   const createIssue = (token: string, body: Record<string, unknown>) =>
     api().post('/api/issues').set(bearer(token)).send(body);
 
-  /** Org A (admin + Ana como miembro) y org B (admin), con un proyecto en cada una */
+  /** Org A (admin + Ana as member) and org B (admin), with a project in each one */
   const setup = async () => {
     const adminA = await loginUser('admin-a@test.com');
     const adminB = await loginUser('admin-b@test.com');
@@ -79,7 +79,7 @@ describe('Issues (e2e)', () => {
 
     const projectA = (await createProject(adminA, 'Tickr', 'TKR').expect(201))
       .body.id as string;
-    const projectB = (await createProject(adminB, 'Otro', 'OTR').expect(201))
+    const projectB = (await createProject(adminB, 'Other', 'OTR').expect(201))
       .body.id as string;
 
     return {
@@ -123,12 +123,12 @@ describe('Issues (e2e)', () => {
     await app.close();
   });
 
-  it('responde 401 sin token', async () => {
+  it('responds 401 without a token', async () => {
     await api().get('/api/issues').expect(401);
   });
 
-  describe('creación y numeración', () => {
-    it('un miembro crea incidencias con clave secuencial', async () => {
+  describe('creation and numbering', () => {
+    it('a member creates issues with a sequential key', async () => {
       const { memberA, anaId, projectA } = await setup();
 
       const first = await createIssue(memberA, {
@@ -151,23 +151,23 @@ describe('Issues (e2e)', () => {
       expect(second.body).toMatchObject({ key: 'TKR-2', number: 2 });
     });
 
-    it('la numeración es independiente en cada proyecto', async () => {
+    it('numbering is independent in each project', async () => {
       const { adminA, projectA } = await setup();
       const web = (await createProject(adminA, 'Web', 'WEB').expect(201)).body
         .id as string;
 
-      await createIssue(adminA, { projectId: projectA, title: 'Una' }).expect(
+      await createIssue(adminA, { projectId: projectA, title: 'One' }).expect(
         201,
       );
       const inWeb = await createIssue(adminA, {
         projectId: web,
-        title: 'Otra',
+        title: 'Another',
       }).expect(201);
 
       expect(inWeb.body.key).toBe('WEB-1');
     });
 
-    it('no duplica números cuando se crean varias a la vez', async () => {
+    it('does not duplicate numbers when several are created at once', async () => {
       const { adminA, projectA } = await setup();
 
       const results = await Promise.all(
@@ -186,16 +186,16 @@ describe('Issues (e2e)', () => {
       expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     });
 
-    it('responde 404 si el proyecto no existe', async () => {
+    it('responds 404 when the project does not exist', async () => {
       const { adminA } = await setup();
 
       await createIssue(adminA, {
         projectId: '00000000-0000-4000-8000-000000000000',
-        title: 'Huérfana',
+        title: 'Orphan',
       }).expect(404);
     });
 
-    it('valida el cuerpo y traduce los errores', async () => {
+    it('validates the body and translates the errors', async () => {
       const { adminA, projectA } = await setup();
 
       await createIssue(adminA, { projectId: projectA, title: 'ab' }).expect(
@@ -203,12 +203,12 @@ describe('Issues (e2e)', () => {
       );
       await createIssue(adminA, {
         projectId: projectA,
-        title: 'Válida',
+        title: 'Valid',
         priority: 'EXTREME',
       }).expect(400);
       await createIssue(adminA, {
         projectId: 'no-es-uuid',
-        title: 'Válida',
+        title: 'Valid',
       }).expect(400);
 
       const res = await createIssue(adminA, {
@@ -221,8 +221,8 @@ describe('Issues (e2e)', () => {
     });
   });
 
-  describe('responsable', () => {
-    it('solo acepta como responsable a miembros de la organización', async () => {
+  describe('assignee', () => {
+    it('only accepts members of the organization as assignee', async () => {
       const { adminA, projectA, anaId, adminBId } = await setup();
 
       await createIssue(adminA, {
@@ -239,12 +239,12 @@ describe('Issues (e2e)', () => {
       expect(ok.body.assigneeId).toBe(anaId);
     });
 
-    it('al quitar a un miembro se le desasignan sus incidencias', async () => {
+    it('removing a member unassigns their issues', async () => {
       const { adminA, projectA, anaId } = await setup();
       const { id } = (
         await createIssue(adminA, {
           projectId: projectA,
-          title: 'Con responsable',
+          title: 'With assignee',
           assigneeId: anaId,
         }).expect(201)
       ).body;
@@ -262,8 +262,8 @@ describe('Issues (e2e)', () => {
     });
   });
 
-  describe('listado', () => {
-    it('filtra y pagina', async () => {
+  describe('listing', () => {
+    it('filters and paginates', async () => {
       const { adminA, projectA, anaId } = await setup();
       const web = (await createProject(adminA, 'Web', 'WEB').expect(201)).body
         .id as string;
@@ -271,22 +271,22 @@ describe('Issues (e2e)', () => {
       const one = (
         await createIssue(adminA, {
           projectId: projectA,
-          title: 'Uno',
+          title: 'One',
           priority: 'LOW',
         }).expect(201)
       ).body;
       await createIssue(adminA, {
         projectId: projectA,
-        title: 'Dos',
+        title: 'Two',
         priority: 'HIGH',
       }).expect(201);
       await createIssue(adminA, {
         projectId: projectA,
-        title: 'Tres',
+        title: 'Three',
         priority: 'HIGH',
         assigneeId: anaId,
       }).expect(201);
-      await createIssue(adminA, { projectId: web, title: 'Cuatro' }).expect(
+      await createIssue(adminA, { projectId: web, title: 'Four' }).expect(
         201,
       );
       await api()
@@ -315,8 +315,8 @@ describe('Issues (e2e)', () => {
     });
   });
 
-  describe('edición y borrado', () => {
-    it('un miembro edita campos; number y key no cambian', async () => {
+  describe('edit and delete', () => {
+    it('a member edits fields; number and key do not change', async () => {
       const { memberA, projectA, anaId } = await setup();
       const { id } = (
         await createIssue(memberA, {
@@ -329,7 +329,7 @@ describe('Issues (e2e)', () => {
         .patch(`/api/issues/${id}`)
         .set(bearer(memberA))
         .send({
-          title: 'Nuevo título',
+          title: 'New title',
           status: 'DONE',
           priority: 'URGENT',
           assigneeId: anaId,
@@ -339,7 +339,7 @@ describe('Issues (e2e)', () => {
         .expect(200);
 
       expect(res.body).toMatchObject({
-        title: 'Nuevo título',
+        title: 'New title',
         status: 'DONE',
         priority: 'URGENT',
         assigneeId: anaId,
@@ -348,7 +348,7 @@ describe('Issues (e2e)', () => {
       });
     });
 
-    it('assigneeId null quita al responsable', async () => {
+    it('assigneeId null removes the assignee', async () => {
       const { adminA, projectA, anaId } = await setup();
       const { id } = (
         await createIssue(adminA, {
@@ -366,7 +366,7 @@ describe('Issues (e2e)', () => {
       expect(res.body.assigneeId).toBeNull();
     });
 
-    it('solo un admin puede borrar', async () => {
+    it('only an admin can delete', async () => {
       const { adminA, memberA, projectA } = await setup();
       const { id } = (
         await createIssue(memberA, {
@@ -381,8 +381,8 @@ describe('Issues (e2e)', () => {
     });
   });
 
-  describe('aislamiento entre organizaciones', () => {
-    it('otra organización no ve, edita ni borra la incidencia', async () => {
+  describe('isolation between organizations', () => {
+    it('another organization cannot see, edit or delete the issue', async () => {
       const { adminA, adminB, projectA } = await setup();
       const { id } = (
         await createIssue(adminA, {
@@ -414,7 +414,7 @@ describe('Issues (e2e)', () => {
       expect(intact.title).toBe('Privada');
     });
 
-    it('no se pueden crear incidencias en un proyecto de otra organización', async () => {
+    it('issues cannot be created in a project of another organization', async () => {
       const { adminB, projectA } = await setup();
 
       await createIssue(adminB, {
@@ -424,10 +424,10 @@ describe('Issues (e2e)', () => {
       expect(await prisma.issue.count()).toBe(0);
     });
 
-    it('la base de datos rechaza una incidencia que cruce organizaciones', async () => {
+    it('the database rejects an issue that crosses organizations', async () => {
       const { projectA, tenantB, adminBId } = await setup();
 
-      // Escritura directa, sin pasar por la aplicación: la clave compuesta (tenantId, projectId) lo impide
+      // Direct write, bypassing the app: the composite key (tenantId, projectId) prevents it
       await expect(
         prisma.issue.create({
           data: {
@@ -442,7 +442,7 @@ describe('Issues (e2e)', () => {
     });
   });
 
-  describe('búsqueda de texto (?q=)', () => {
+  describe('text search (?q=)', () => {
     const search = (
       token: string,
       q: string,
@@ -456,30 +456,30 @@ describe('Issues (e2e)', () => {
     const keysOf = (res: { body: { data: { key: string }[] } }) =>
       res.body.data.map((issue) => issue.key).sort();
 
-    /** TKR-1 a TKR-4 */
+    /** TKR-1 to TKR-4 */
     const seed = async (token: string, projectId: string) => {
       await createIssue(token, {
         projectId,
-        title: 'Error de login en móvil',
-        description: 'Falla al iniciar sesión',
+        title: 'Login error on mobile',
+        description: 'The login session fails',
       }).expect(201);
       await createIssue(token, {
         projectId,
-        title: 'Subida al 100% completada',
+        title: 'Upload 100% complete',
       }).expect(201);
       await createIssue(token, {
         projectId,
-        title: 'Revisar snake_case en la API',
-        description: 'Nombres de campos',
+        title: 'Review snake_case in the API',
+        description: 'Field names',
       }).expect(201);
       await createIssue(token, {
         projectId,
-        title: 'Diseñar pantalla de inicio',
-        description: 'Incluye el LOGIN social',
+        title: 'Design the home screen',
+        description: 'Includes social LOGIN',
       }).expect(201);
     };
 
-    it('busca en título y descripción sin distinguir mayúsculas', async () => {
+    it('searches in title and description without case distinction', async () => {
       const { adminA, projectA } = await setup();
       await seed(adminA, projectA);
 
@@ -489,22 +489,22 @@ describe('Issues (e2e)', () => {
       expect(res.body.meta.total).toBe(2);
     });
 
-    it('exige todas las palabras, cada una en el título o en la descripción', async () => {
+    it('requires all words, each one in the title or in the description', async () => {
       const { adminA, projectA } = await setup();
       await seed(adminA, projectA);
 
-      expect(keysOf(await search(adminA, 'login móvil').expect(200))).toEqual([
+      expect(keysOf(await search(adminA, 'login mobile').expect(200))).toEqual([
         'TKR-1',
       ]);
-      expect(keysOf(await search(adminA, 'login sesión').expect(200))).toEqual([
+      expect(keysOf(await search(adminA, 'login session').expect(200))).toEqual([
         'TKR-1',
       ]);
       expect(
-        (await search(adminA, 'login inexistente').expect(200)).body.meta.total,
+        (await search(adminA, 'login missing').expect(200)).body.meta.total,
       ).toBe(0);
     });
 
-    it('encuentra por la clave visible, en cualquier capitalización', async () => {
+    it('finds by the visible key, in any capitalization', async () => {
       const { adminA, projectA } = await setup();
       await seed(adminA, projectA);
 
@@ -519,7 +519,7 @@ describe('Issues (e2e)', () => {
       );
     });
 
-    it('trata % y _ como texto literal, no como comodines', async () => {
+    it('treats % and _ as literal text, not as wildcards', async () => {
       const { adminA, projectA } = await setup();
       await seed(adminA, projectA);
 
@@ -533,7 +533,7 @@ describe('Issues (e2e)', () => {
       );
     });
 
-    it('se combina con otros filtros y con la paginación', async () => {
+    it('combines with other filters and with pagination', async () => {
       const { adminA, projectA } = await setup();
       await seed(adminA, projectA);
       const first = (await search(adminA, 'tkr-1').expect(200)).body.data[0];
@@ -556,7 +556,7 @@ describe('Issues (e2e)', () => {
       expect(page.body.meta).toEqual({ total: 2, page: 2, limit: 1 });
     });
 
-    it('un q vacío o con solo espacios no filtra', async () => {
+    it('an empty q or one with only spaces does not filter', async () => {
       const { adminA, projectA } = await setup();
       await seed(adminA, projectA);
 
@@ -564,7 +564,7 @@ describe('Issues (e2e)', () => {
       expect((await search(adminA, '   ').expect(200)).body.meta.total).toBe(4);
     });
 
-    it('valida el texto de búsqueda y traduce el error', async () => {
+    it('validates the search text and translates the error', async () => {
       const { adminA } = await setup();
 
       await search(adminA, 'x'.repeat(101)).expect(400);
@@ -578,7 +578,7 @@ describe('Issues (e2e)', () => {
       );
     });
 
-    it('nunca devuelve resultados de otra organización', async () => {
+    it('never returns results from another organization', async () => {
       const { adminA, adminB, projectA, projectB } = await setup();
       await seed(adminA, projectA);
       await createIssue(adminB, {
@@ -599,7 +599,7 @@ describe('Issues (e2e)', () => {
     });
   });
 
-  describe('historial de cambios (GET /issues/:id/history)', () => {
+  describe('change history (GET /issues/:id/history)', () => {
     const unknownId = '00000000-0000-4000-8000-000000000000';
 
     const history = (
@@ -612,7 +612,7 @@ describe('Issues (e2e)', () => {
     const typesOf = (res: { body: { data: { type: string }[] } }) =>
       res.body.data.map((event) => event.type);
 
-    it('registra la creación con su autor y cualquier miembro puede verla', async () => {
+    it('records the creation with its author and any member can see it', async () => {
       const { memberA, projectA, anaId } = await setup();
       const { id } = (
         await createIssue(memberA, {
@@ -632,7 +632,7 @@ describe('Issues (e2e)', () => {
       });
     });
 
-    it('registra estado, prioridad y responsable con el valor anterior y el nuevo', async () => {
+    it('records status, priority and assignee with the old and the new value', async () => {
       const { adminA, projectA, anaId } = await setup();
       const { id } = (
         await createIssue(adminA, {
@@ -669,7 +669,7 @@ describe('Issues (e2e)', () => {
       expect(res.body.meta.total).toBe(5);
     });
 
-    it('un cambio con varios campos crea un evento por campo y el autor es quien edita', async () => {
+    it('a change with several fields creates one event per field, and the author is the editor', async () => {
       const { adminA, memberA, projectA, anaId } = await setup();
       const { id } = (
         await createIssue(adminA, {
@@ -681,7 +681,7 @@ describe('Issues (e2e)', () => {
       await patch(memberA, id, {
         status: 'DONE',
         priority: 'LOW',
-        title: 'Otro título',
+        title: 'Another title',
       }).expect(200);
 
       const res = await history(adminA, id).expect(200);
@@ -697,7 +697,7 @@ describe('Issues (e2e)', () => {
       );
     });
 
-    it('no registra nada si solo cambian título o descripción, o si el valor no cambia', async () => {
+    it('records nothing when only title or description change, or when the value does not change', async () => {
       const { adminA, projectA } = await setup();
       const { id } = (
         await createIssue(adminA, {
@@ -707,7 +707,7 @@ describe('Issues (e2e)', () => {
       ).body;
 
       await patch(adminA, id, {
-        title: 'Otro título',
+        title: 'Another title',
         description: 'Texto',
       }).expect(200);
       await patch(adminA, id, { status: 'OPEN', priority: 'MEDIUM' }).expect(
@@ -719,7 +719,7 @@ describe('Issues (e2e)', () => {
       ]);
     });
 
-    it('pagina el historial del más reciente al más antiguo', async () => {
+    it('paginates the history from newest to oldest', async () => {
       const { adminA, projectA } = await setup();
       const { id } = (
         await createIssue(adminA, {
@@ -742,7 +742,7 @@ describe('Issues (e2e)', () => {
       expect(second.body.meta).toEqual({ total: 4, page: 2, limit: 2 });
     });
 
-    it('al quitar a un miembro se registra la desasignación con el admin como autor', async () => {
+    it('removing a member records the unassignment with the admin as author', async () => {
       const { adminA, projectA, anaId } = await setup();
       const adminId = (await me(adminA).expect(200)).body.sub as string;
       const { id } = (
@@ -767,7 +767,7 @@ describe('Issues (e2e)', () => {
       });
     });
 
-    it('dos ediciones simultáneas dejan una cadena coherente de valores anterior y nuevo', async () => {
+    it('two concurrent edits leave a consistent chain of old and new values', async () => {
       const { adminA, memberA, projectA } = await setup();
       const { id } = (
         await createIssue(adminA, {
@@ -786,7 +786,7 @@ describe('Issues (e2e)', () => {
         (e: { type: string }) => e.type === 'STATUS_CHANGED',
       );
       expect(older.oldValue).toBe('OPEN');
-      expect(newer.oldValue).toBe(older.newValue); // la segunda parte de lo que dejó la primera
+      expect(newer.oldValue).toBe(older.newValue); // the second part of what the first one left
       const issue = await api()
         .get(`/api/issues/${id}`)
         .set(bearer(adminA))
@@ -794,12 +794,12 @@ describe('Issues (e2e)', () => {
       expect(issue.body.status).toBe(newer.newValue);
     });
 
-    it('el historial se elimina junto con la incidencia', async () => {
+    it('the history is deleted together with the issue', async () => {
       const { adminA, projectA } = await setup();
       const { id } = (
         await createIssue(adminA, {
           projectId: projectA,
-          title: 'Efímera',
+          title: 'Ephemeral',
         }).expect(201)
       ).body;
       await patch(adminA, id, { status: 'DONE' }).expect(200);
@@ -809,7 +809,7 @@ describe('Issues (e2e)', () => {
       expect(await prisma.issueEvent.count()).toBe(0);
     });
 
-    it('valida el acceso y los identificadores', async () => {
+    it('validates access and identifiers', async () => {
       const { adminA } = await setup();
 
       await api().get(`/api/issues/${unknownId}/history`).expect(401);
@@ -817,7 +817,7 @@ describe('Issues (e2e)', () => {
       await history(adminA, 'no-es-uuid').expect(400);
     });
 
-    it('otra organización no puede ver el historial', async () => {
+    it('another organization cannot see the history', async () => {
       const { adminA, adminB, projectA } = await setup();
       const { id } = (
         await createIssue(adminA, {

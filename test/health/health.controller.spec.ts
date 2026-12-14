@@ -19,19 +19,19 @@ describe('HealthController', () => {
     controller = module.get(HealthController);
   });
 
-  it('live responde ok sin consultar ninguna dependencia', () => {
+  it('live responds ok without checking any dependency', () => {
     expect(controller.live()).toEqual({ status: 'ok' });
     expect(health.checkReadiness).not.toHaveBeenCalled();
   });
 
-  it('ready devuelve el resultado cuando todo está bien', async () => {
+  it('ready returns the result when everything is fine', async () => {
     const ok = { status: 'ok', checks: { database: 'up' } };
     health.checkReadiness.mockResolvedValue(ok);
 
     await expect(controller.ready()).resolves.toEqual(ok);
   });
 
-  it('ready lanza 503 con el estado cuando falla una comprobación', async () => {
+  it('ready throws 503 with the status when a check fails', async () => {
     const down = { status: 'error', checks: { database: 'down' } };
     health.checkReadiness.mockResolvedValue(down);
 

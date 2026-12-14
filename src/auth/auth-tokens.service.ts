@@ -14,7 +14,7 @@ export class AuthTokensService {
     return createHash('sha256').update(token).digest('hex');
   }
 
-  /** Crea un token nuevo e invalida los anteriores sin usar del mismo tipo. */
+  /** Creates a new token and invalidates the previous unused tokens of the same type. */
   async issue(userId: string, type: TokenType, ttlMs: number): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     const tokenHash = this.hash(token);
@@ -35,7 +35,7 @@ export class AuthTokensService {
     return token;
   }
 
-  /** Consume el token de forma atómica y devuelve el userId; lanza 400 si no es válido. */
+  /** Consumes the token atomically and returns the userId; throws 400 if it is not valid. */
   async consume(token: string, type: TokenType): Promise<string> {
     const tokenHash = this.hash(token);
     const { count } = await this.prisma.authToken.updateMany({

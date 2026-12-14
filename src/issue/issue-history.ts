@@ -21,11 +21,11 @@ type Tracked = {
   labels?: IssueLabel[];
 };
 
-/** Las etiquetas se guardan en el evento como una lista ordenada separada por comas. */
+/** Labels are stored in the event as a sorted, comma-separated list. */
 export const formatLabels = (labels: IssueLabel[]) =>
   labels.length > 0 ? [...labels].sort().join(',') : null;
 
-/** Compara los campos con seguimiento. `undefined` significa "no tocar". */
+/** Compares the tracked fields. `undefined` means "do not touch". */
 export function diffIssue(
   current: Required<Tracked>,
   dto: Tracked,

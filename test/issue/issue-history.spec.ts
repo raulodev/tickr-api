@@ -9,11 +9,11 @@ describe('diffIssue', () => {
     labels: [],
   } as const;
 
-  it('no registra nada si no se envía ningún campo con seguimiento', () => {
+  it('records nothing when no tracked field is sent', () => {
     expect(diffIssue(current, {})).toEqual([]);
   });
 
-  it('no registra nada si el valor enviado es el que ya tiene', () => {
+  it('records nothing when the sent value is the one it already has', () => {
     expect(
       diffIssue(current, {
         status: 'OPEN',
@@ -23,13 +23,13 @@ describe('diffIssue', () => {
     ).toEqual([]);
   });
 
-  it('registra el cambio de estado con el valor anterior y el nuevo', () => {
+  it('records the status change with the old and the new value', () => {
     expect(diffIssue(current, { status: 'DONE' })).toEqual([
       { type: 'STATUS_CHANGED', oldValue: 'OPEN', newValue: 'DONE' },
     ]);
   });
 
-  it('registra un evento por cada campo que cambia, en orden fijo', () => {
+  it('records one event per field that changes, in a fixed order', () => {
     expect(
       diffIssue(current, {
         assigneeId: 'user-2',
@@ -43,7 +43,7 @@ describe('diffIssue', () => {
     ]);
   });
 
-  it('registra la asignación, el cambio y la retirada del responsable', () => {
+  it('records the assignment, the change and the removal of the assignee', () => {
     expect(diffIssue(current, { assigneeId: 'user-2' })).toEqual([
       { type: 'ASSIGNEE_CHANGED', oldValue: null, newValue: 'user-2' },
     ]);
@@ -59,7 +59,7 @@ describe('diffIssue', () => {
     ]);
   });
 
-  it('registra las etiquetas añadidas y quitadas en una lista ordenada', () => {
+  it('records the added and removed labels in a sorted list', () => {
     expect(diffIssue(current, { labels: ['BUG', 'FEATURE'] })).toEqual([
       { type: 'LABELS_CHANGED', oldValue: null, newValue: 'BUG,FEATURE' },
     ]);
@@ -73,7 +73,7 @@ describe('diffIssue', () => {
     ).toEqual([{ type: 'LABELS_CHANGED', oldValue: 'BUG', newValue: null }]);
   });
 
-  it('no registra las etiquetas si la lista es la misma, sin importar el orden', () => {
+  it('does not record labels when the list is the same, regardless of order', () => {
     expect(
       diffIssue(
         { ...current, labels: ['BUG', 'FEATURE'] },
@@ -82,7 +82,7 @@ describe('diffIssue', () => {
     ).toEqual([]);
   });
 
-  it('ignora los campos sin seguimiento', () => {
+  it('ignores untracked fields', () => {
     expect(
       diffIssue(current, { title: 'Nuevo', description: 'Texto' } as never),
     ).toEqual([]);

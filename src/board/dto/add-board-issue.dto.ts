@@ -7,7 +7,7 @@ export class AddBoardIssueDto {
   @IsUUID('all', { message: i18nValidationMessage('validation.ID_INVALID') })
   issueId: string;
 
-  @ApiProperty({ description: 'Sprint que recibe la tarea' })
+  @ApiProperty({ description: 'Sprint that receives the task' })
   @IsUUID('all', { message: i18nValidationMessage('validation.ID_INVALID') })
   sprintId: string;
 }

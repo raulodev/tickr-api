@@ -26,7 +26,7 @@ describe('AuthTokensService', () => {
     service = new AuthTokensService(prisma as never);
   });
 
-  it('emite un token aleatorio, guarda su hash e invalida otros tokens sin usar', async () => {
+  it('issues a random token, stores its hash and invalidates other unused tokens', async () => {
     const ttlMs = 15 * 60 * 1000;
     const expiresAfter = Date.now() + ttlMs;
 
@@ -60,7 +60,7 @@ describe('AuthTokensService', () => {
     expect(prisma.$transaction).toHaveBeenCalledOnce();
   });
 
-  it('consume marca el token como usado y devuelve el usuario asociado', async () => {
+  it('consume marks the token as used and returns the associated user', async () => {
     const token = 'verification-token';
 
     await expect(
@@ -82,7 +82,7 @@ describe('AuthTokensService', () => {
     });
   });
 
-  it('rechaza un token inválido o caducado sin buscar su usuario', async () => {
+  it('rejects an invalid or expired token without querying its user', async () => {
     prisma.authToken.updateMany.mockResolvedValue({ count: 0 });
 
     await expect(

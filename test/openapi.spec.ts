@@ -59,7 +59,7 @@ describe('OpenAPI', () => {
     await app?.close();
   });
 
-  it('documenta las respuestas DTO de auth y health con sus códigos HTTP', () => {
+  it('documents the auth and health DTO responses with their HTTP codes', () => {
     expect(responseSchema(document, '/api/auth/login', 'post', '200')).toEqual({
       $ref: '#/components/schemas/AuthLoginResponseDto',
     });
@@ -98,7 +98,7 @@ describe('OpenAPI', () => {
     ).toBeDefined();
   });
 
-  it('documenta una respuesta exitosa para cada endpoint', () => {
+  it('documents a successful response for each endpoint', () => {
     const endpoints = [
       ['/api/auth/login', 'post', '200'],
       ['/api/auth/me', 'get', '200'],
@@ -152,7 +152,7 @@ describe('OpenAPI', () => {
     ).toBeUndefined();
   });
 
-  it('documenta los DTOs de issues, comentarios, proyectos y tenants', () => {
+  it('documents the issues, comments, projects and tenants DTOs', () => {
     expect(responseSchema(document, '/api/issues', 'get', '200')).toEqual({
       $ref: '#/components/schemas/IssueListResponseDto',
     });
@@ -197,7 +197,7 @@ describe('OpenAPI', () => {
     ).toEqual({ $ref: '#/components/schemas/TenantMemberResponseDto' });
   });
 
-  it('incluye campos heredados y relaciones anidadas en los schemas', () => {
+  it('includes inherited fields and nested relations in the schemas', () => {
     const schemas = document.components?.schemas;
     const serializedSchemas = JSON.stringify(schemas);
 
@@ -209,7 +209,7 @@ describe('OpenAPI', () => {
     expect(serializedSchemas).toContain('checks');
   });
 
-  it('usa el DTO común de error y documenta estados de error relevantes', () => {
+  it('uses the common error DTO and documents relevant error statuses', () => {
     const responses = document.paths?.['/api/projects']?.post?.responses;
 
     expect(

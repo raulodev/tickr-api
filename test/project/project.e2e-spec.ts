@@ -49,7 +49,7 @@ describe('Projects (e2e)', () => {
   const createProject = (token: string, name = 'Tickr', key = 'TKR') =>
     api().post('/api/projects').set(bearer(token)).send({ name, key });
 
-  /** Dos organizaciones, y un miembro sin rol admin en la A */
+  /** Two organizations, and a member without the admin role in A */
   const setup = async () => {
     const adminA = await loginUser('admin-a@test.com');
     const adminB = await loginUser('admin-b@test.com');
@@ -101,11 +101,11 @@ describe('Projects (e2e)', () => {
     await app.close();
   });
 
-  it('responde 401 sin token', async () => {
+  it('responds 401 without a token', async () => {
     await api().get('/api/projects').expect(401);
   });
 
-  it('un admin crea un proyecto y la clave se normaliza a mayúsculas', async () => {
+  it('an admin creates a project and the key is normalized to uppercase', async () => {
     const { adminA } = await setup();
 
     const res = await createProject(adminA, 'Tickr', 'tkr').expect(201);
@@ -119,15 +119,15 @@ describe('Projects (e2e)', () => {
     expect(list.body.meta).toEqual({ total: 1, page: 1, limit: 20 });
   });
 
-  it('rechaza claves duplicadas en la misma organización, pero no en otra', async () => {
+  it('rejects duplicate keys in the same organization, but not in another', async () => {
     const { adminA, adminB } = await setup();
 
     await createProject(adminA).expect(201);
-    await createProject(adminA, 'Otro', 'TKR').expect(409);
+    await createProject(adminA, 'Other', 'TKR').expect(409);
     await createProject(adminB).expect(201);
   });
 
-  it('valida el cuerpo y traduce los errores', async () => {
+  it('validates the body and translates the errors', async () => {
     const { adminA } = await setup();
 
     const res = await createProject(adminA, 'Tickr', 'a b')
@@ -136,7 +136,7 @@ describe('Projects (e2e)', () => {
     expect(JSON.stringify(res.body)).toContain('letras mayúsculas');
   });
 
-  it('un miembro puede ver proyectos, pero no crear, editar ni borrar', async () => {
+  it('a member can see projects, but cannot create, edit or delete', async () => {
     const { adminA, memberA } = await setup();
     const { id } = (await createProject(adminA).expect(201)).body;
 
@@ -151,7 +151,7 @@ describe('Projects (e2e)', () => {
     await api().delete(`/api/projects/${id}`).set(bearer(memberA)).expect(403);
   });
 
-  it('actualiza el nombre pero nunca la clave', async () => {
+  it('updates the name but never the key', async () => {
     const { adminA } = await setup();
     const { id } = (await createProject(adminA).expect(201)).body;
 
@@ -164,7 +164,7 @@ describe('Projects (e2e)', () => {
     expect(res.body).toMatchObject({ name: 'Renombrado', key: 'TKR' });
   });
 
-  it('elimina un proyecto', async () => {
+  it('deletes a project', async () => {
     const { adminA } = await setup();
     const { id } = (await createProject(adminA).expect(201)).body;
 
@@ -172,7 +172,7 @@ describe('Projects (e2e)', () => {
     await api().get(`/api/projects/${id}`).set(bearer(adminA)).expect(404);
   });
 
-  it('pagina los resultados', async () => {
+  it('paginates the results', async () => {
     const { adminA } = await setup();
     for (const key of ['AA', 'BB', 'CC']) {
       await createProject(adminA, `Proyecto ${key}`, key).expect(201);
@@ -188,8 +188,8 @@ describe('Projects (e2e)', () => {
     await api().get('/api/projects?limit=1000').set(bearer(adminA)).expect(400);
   });
 
-  describe('aislamiento entre organizaciones', () => {
-    it('otra organización no ve, edita ni borra el proyecto', async () => {
+  describe('isolation between organizations', () => {
+    it('another organization cannot see, edit or delete the project', async () => {
       const { adminA, adminB } = await setup();
       const { id } = (await createProject(adminA).expect(201)).body;
 
@@ -211,7 +211,7 @@ describe('Projects (e2e)', () => {
       expect(intact.name).toBe('Tickr');
     });
 
-    it('un id ajeno responde igual que uno inexistente (no revela que existe)', async () => {
+    it('a foreign id responds the same as a missing one (it does not reveal that it exists)', async () => {
       const { adminA, adminB } = await setup();
       const { id } = (await createProject(adminA).expect(201)).body;
 

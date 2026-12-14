@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-/** Datos públicos de un usuario relacionado con un issue. */
+/** Public data of a user related to an issue. */
 export class IssueUserDto {
   @ApiProperty()
   id!: string;

@@ -32,7 +32,7 @@ export class HealthService {
       ]);
       return 'up';
     } catch (error) {
-      // El detalle va al log, nunca a la respuesta
+      // The detail goes to the log, never to the response
       this.logger.error(
         'Database health check failed',
         error instanceof Error ? error.stack : String(error),

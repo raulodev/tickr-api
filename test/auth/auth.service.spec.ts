@@ -98,7 +98,7 @@ describe('AuthService', () => {
       name: 'Ana',
     };
 
-    it('crea una cuenta nueva y devuelve tokens junto con sus organizaciones', async () => {
+    it('creates a new account and returns tokens together with its organizations', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
 
       const result = await service.login(dto);
@@ -136,7 +136,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('abre otra sesión para una cuenta existente sin crear otra organización', async () => {
+    it('opens another session for an existing account without creating another organization', async () => {
       const result = await service.login(dto);
 
       expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -147,7 +147,7 @@ describe('AuthService', () => {
       expect(result.refresh_token).toEqual(expect.any(String));
     });
 
-    it('rechaza credenciales inválidas antes de consultar usuarios', async () => {
+    it('rejects invalid credentials before querying users', async () => {
       isCredentialsValid.mockResolvedValue(false);
 
       await expect(service.login(dto)).rejects.toThrow(ForbiddenException);
@@ -159,7 +159,7 @@ describe('AuthService', () => {
   });
 
   describe('refresh', () => {
-    it('rota el token y conserva la familia de la sesión', async () => {
+    it('rotates the token and keeps the session family', async () => {
       prisma.refreshToken.findUnique.mockResolvedValue({
         id: 'refresh-1',
         userId: 'user-1',
@@ -191,7 +191,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('rechaza un refresh token desconocido', async () => {
+    it('rejects an unknown refresh token', async () => {
       await expect(
         service.refresh({ refreshToken: 'unknown-token' }),
       ).rejects.toThrow(UnauthorizedException);

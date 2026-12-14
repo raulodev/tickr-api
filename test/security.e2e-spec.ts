@@ -14,7 +14,7 @@ vi.mock('../src/auth/providers/auth-provider.factory.js', () => ({
   AuthProviderFactory: { getProvider },
 }));
 
-describe('Seguridad HTTP (e2e)', () => {
+describe('HTTP security (e2e)', () => {
   let app: INestApplication;
 
   const api = () => request(app.getHttpServer());
@@ -30,7 +30,7 @@ describe('Seguridad HTTP (e2e)', () => {
 
   const login = () =>
     api().post('/api/auth/login').send({
-      email: 'nadie@test.com',
+      email: 'nobody@test.com',
       provider: 'GITHUB',
       oAuthToken: 'mock-oauth-token',
     });
@@ -41,8 +41,8 @@ describe('Seguridad HTTP (e2e)', () => {
     process.env.THROTTLE_DISABLED = 'true';
   });
 
-  describe('cabeceras de seguridad', () => {
-    it('añade las cabeceras de helmet y oculta X-Powered-By', async () => {
+  describe('security headers', () => {
+    it('adds the helmet headers and hides X-Powered-By', async () => {
       await createApp();
 
       const res = await api().get('/api/auth/me').expect(401);
@@ -57,7 +57,7 @@ describe('Seguridad HTTP (e2e)', () => {
     const allowed = 'https://app.example.com';
     const other = 'https://admin.example.com';
 
-    it('sin orígenes configurados no emite cabeceras CORS', async () => {
+    it('without configured origins it sends no CORS headers', async () => {
       await createApp();
 
       const res = await api()
@@ -68,7 +68,7 @@ describe('Seguridad HTTP (e2e)', () => {
       expect(res.headers['access-control-allow-origin']).toBeUndefined();
     });
 
-    it('responde al preflight de un origen configurado', async () => {
+    it('responds to the preflight of a configured origin', async () => {
       process.env.CORS_ORIGINS = `${allowed}, ${other}`;
       await createApp();
 
@@ -89,7 +89,7 @@ describe('Seguridad HTTP (e2e)', () => {
       );
     });
 
-    it('no autoriza orígenes que no están en la lista', async () => {
+    it('does not authorize origins that are not in the list', async () => {
       process.env.CORS_ORIGINS = allowed;
       await createApp();
 
@@ -101,7 +101,7 @@ describe('Seguridad HTTP (e2e)', () => {
       expect(res.headers['access-control-allow-origin']).toBeUndefined();
     });
 
-    it('una petición real del origen permitido recibe las cabeceras CORS', async () => {
+    it('a real request from the allowed origin receives the CORS headers', async () => {
       process.env.CORS_ORIGINS = allowed;
       await createApp();
 
@@ -117,12 +117,12 @@ describe('Seguridad HTTP (e2e)', () => {
     });
   });
 
-  describe('límite de peticiones', () => {
+  describe('request limit', () => {
     const exhaustLogin = async () => {
       for (let i = 0; i < 5; i++) await login().expect(403);
     };
 
-    it('bloquea el login tras 5 intentos con 429 y mensaje en inglés', async () => {
+    it('blocks login after 5 attempts with 429 and an English message', async () => {
       process.env.THROTTLE_DISABLED = 'false';
       await createApp();
       await exhaustLogin();
@@ -135,7 +135,7 @@ describe('Seguridad HTTP (e2e)', () => {
       expect(res.headers['retry-after']).toBeDefined();
     });
 
-    it('traduce el mensaje según Accept-Language', async () => {
+    it('translates the message according to Accept-Language', async () => {
       process.env.THROTTLE_DISABLED = 'false';
       await createApp();
       await exhaustLogin();
@@ -147,7 +147,7 @@ describe('Seguridad HTTP (e2e)', () => {
       );
     });
 
-    it('el límite del login se aplica antes de validar el cuerpo', async () => {
+    it('the login limit applies before validating the body', async () => {
       process.env.THROTTLE_DISABLED = 'false';
       await createApp();
 
@@ -157,7 +157,7 @@ describe('Seguridad HTTP (e2e)', () => {
       await api().post('/api/auth/login').send({}).expect(429);
     });
 
-    it('agotar el login no afecta a otras rutas', async () => {
+    it('exhausting login does not affect other routes', async () => {
       process.env.THROTTLE_DISABLED = 'false';
       await createApp();
       await exhaustLogin();
@@ -166,7 +166,7 @@ describe('Seguridad HTTP (e2e)', () => {
       await api().get('/api/auth/me').expect(401);
     });
 
-    it('con THROTTLE_DISABLED=true no limita', async () => {
+    it('with THROTTLE_DISABLED=true it does not limit', async () => {
       await createApp();
 
       for (let i = 0; i < 8; i++) await login().expect(403);

@@ -9,7 +9,7 @@ import {
   TENANT_DB,
 } from '../../src/prisma/tenant-db.provider.js';
 
-describe('Aislamiento por tenant (e2e)', () => {
+describe('Tenant isolation (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let db: ScopedPrismaClient;
@@ -20,8 +20,8 @@ describe('Aislamiento por tenant (e2e)', () => {
   let projectA: string;
   let projectB: string;
 
-  // `return await` es importante: las consultas de Prisma son perezosas y deben
-  // ejecutarse dentro del contexto, no cuando alguien las espere después.
+  // `return await` matters: Prisma queries are lazy and must run
+  // inside the context, not when someone awaits them later.
   const asTenant = <T>(tenantId: string, fn: () => Promise<T>) =>
     cls.runWith({ tenantId }, async () => await fn());
 
@@ -66,13 +66,13 @@ describe('Aislamiento por tenant (e2e)', () => {
     await app.close();
   });
 
-  it('lista solo los proyectos del tenant activo', async () => {
+  it('lists only the projects of the active tenant', async () => {
     const projects = await asTenant(tenantA, () => db.project.findMany());
     expect(projects.map((p) => p.id)).toEqual([projectA]);
     expect(await asTenant(tenantA, () => db.project.count())).toBe(1);
   });
 
-  it('no encuentra por id un proyecto de otro tenant', async () => {
+  it('does not find a project of another tenant by id', async () => {
     expect(
       await asTenant(tenantA, () =>
         db.project.findUnique({ where: { id: projectB } }),
@@ -85,7 +85,7 @@ describe('Aislamiento por tenant (e2e)', () => {
     ).toBeNull();
   });
 
-  it('no puede modificar ni borrar proyectos de otro tenant', async () => {
+  it('cannot modify or delete projects of another tenant', async () => {
     await expect(
       asTenant(tenantA, () =>
         db.project.update({ where: { id: projectB }, data: { name: 'hack' } }),
@@ -109,14 +109,14 @@ describe('Aislamiento por tenant (e2e)', () => {
     expect(intact.name).toBe('Proyecto B');
   });
 
-  it('no permite filtrar por un tenantId ajeno', async () => {
+  it('does not allow filtering by a foreign tenantId', async () => {
     const result = await asTenant(tenantA, () =>
       db.project.findMany({ where: { tenantId: tenantB } }),
     );
-    expect(result.map((p) => p.id)).toEqual([projectA]); // el tenant del contexto manda
+    expect(result.map((p) => p.id)).toEqual([projectA]); // the context tenant wins
   });
 
-  it('rechaza crear un proyecto para otro tenant', async () => {
+  it('rejects creating a project for another tenant', async () => {
     await expect(
       asTenant(tenantA, () =>
         db.project.create({ data: { tenantId: tenantB, name: 'X', key: 'X' } }),
@@ -124,7 +124,7 @@ describe('Aislamiento por tenant (e2e)', () => {
     ).rejects.toThrow(/Tenant mismatch/);
   });
 
-  it('no permite mover un proyecto a otro tenant con update', async () => {
+  it('does not allow moving a project to another tenant with update', async () => {
     await asTenant(tenantA, () =>
       db.project.update({
         where: { id: projectA },
@@ -137,7 +137,7 @@ describe('Aislamiento por tenant (e2e)', () => {
     expect(project.tenantId).toBe(tenantA);
   });
 
-  it('falla sin contexto de tenant en lugar de devolver todo', async () => {
+  it('fails without a tenant context instead of returning everything', async () => {
     await expect(db.project.findMany()).rejects.toThrow();
   });
 });

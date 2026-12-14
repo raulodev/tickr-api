@@ -26,7 +26,7 @@ vi.mock('../../src/auth/providers/auth-provider.factory.js', () => ({
   AuthProviderFactory: { getProvider },
 }));
 
-describe('Tenants y membresías (e2e)', () => {
+describe('Tenants and memberships (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
 
@@ -72,7 +72,7 @@ describe('Tenants y membresías (e2e)', () => {
     await app.close();
   });
 
-  /** Admin con organización + usuario Ana ya añadida como MEMBER y con token de esa organización */
+  /** Admin with an organization + user Ana already added as MEMBER and with a token for that organization */
   const setup = async () => {
     const adminToken = await loginUser('admin@test.com');
     const anaOwnToken = await loginUser('ana@test.com');
@@ -96,7 +96,7 @@ describe('Tenants y membresías (e2e)', () => {
     return { adminToken, anaToken, anaOwnToken, anaId, tenantId };
   };
 
-  it('un admin añade a un usuario existente y este puede cambiar a la organización', async () => {
+  it('an admin adds an existing user and that user can switch to the organization', async () => {
     const { anaToken, tenantId } = await setup();
 
     const res = await me(anaToken).expect(200);
@@ -114,13 +114,13 @@ describe('Tenants y membresías (e2e)', () => {
     expect(login.body.organizations).toHaveLength(2);
   });
 
-  it('responde 404 si el correo no está registrado y 409 si ya es miembro', async () => {
+  it('responds 404 when the email is not registered and 409 when the user is already a member', async () => {
     const { adminToken } = await setup();
 
     await api()
       .post('/api/tenants/current/members')
       .set(bearer(adminToken))
-      .send({ email: 'nadie@test.com' })
+      .send({ email: 'nobody@test.com' })
       .expect(404);
     await api()
       .post('/api/tenants/current/members')
@@ -129,7 +129,7 @@ describe('Tenants y membresías (e2e)', () => {
       .expect(409);
   });
 
-  it('un miembro sin rol admin no puede añadir ni quitar miembros', async () => {
+  it('a member without the admin role cannot add or remove members', async () => {
     const { anaToken, anaId } = await setup();
 
     await api()
@@ -143,7 +143,7 @@ describe('Tenants y membresías (e2e)', () => {
       .expect(403);
   });
 
-  it('revocación: al quitar a un miembro, su token deja de funcionar de inmediato', async () => {
+  it('revocation: when a member is removed, their token stops working immediately', async () => {
     const { adminToken, anaToken, anaId } = await setup();
     await me(anaToken).expect(200);
 
@@ -155,7 +155,7 @@ describe('Tenants y membresías (e2e)', () => {
     await me(anaToken).expect(401);
   });
 
-  it('no permite quitar al último administrador', async () => {
+  it('does not allow removing the last administrator', async () => {
     const { adminToken } = await setup();
     const { sub: adminId } = (await me(adminToken).expect(200)).body;
 
@@ -165,7 +165,7 @@ describe('Tenants y membresías (e2e)', () => {
       .expect(409);
   });
 
-  it('un usuario existente crea otra organización y recibe un token de ella', async () => {
+  it('an existing user creates another organization and receives a token for it', async () => {
     const token = await loginUser('ana@test.com');
     const { tenantId: firstTenant } = (await me(token).expect(200)).body;
 
@@ -184,7 +184,7 @@ describe('Tenants y membresías (e2e)', () => {
     expect(second.body.role).toBe('ADMIN');
   });
 
-  describe('PATCH /tenants/current/members/:userId (cambio de rol)', () => {
+  describe('PATCH /tenants/current/members/:userId (role change)', () => {
     const changeRole = (token: string, userId: string, role?: unknown) =>
       api()
         .patch(`/api/tenants/current/members/${userId}`)
@@ -195,14 +195,14 @@ describe('Tenants y membresías (e2e)', () => {
       api()
         .post('/api/tenants/current/members')
         .set(bearer(token))
-        .send({ email: 'nadie@test.com' });
+        .send({ email: 'nobody@test.com' });
 
     const adminIdOf = async (token: string) =>
       (await me(token).expect(200)).body.sub as string;
 
-    it('un admin promueve a un miembro y este obtiene permisos de inmediato', async () => {
+    it('an admin promotes a member and that member gets permissions immediately', async () => {
       const { adminToken, anaToken, anaId } = await setup();
-      await addMember(anaToken).expect(403); // como MEMBER no puede añadir miembros
+      await addMember(anaToken).expect(403); // as MEMBER they cannot add members
 
       const res = await changeRole(adminToken, anaId, 'ADMIN').expect(200);
       expect(res.body).toMatchObject({
@@ -211,11 +211,11 @@ describe('Tenants y membresías (e2e)', () => {
         role: 'ADMIN',
       });
 
-      // El mismo token ahora pasa el control de rol: llega al servicio, que no encuentra el correo (404)
+      // The same token now passes the role check: it reaches the service, which does not find the email (404)
       await addMember(anaToken).expect(404);
     });
 
-    it('degradar a un admin le quita los permisos de inmediato', async () => {
+    it('demoting an admin removes their permissions immediately', async () => {
       const { adminToken, anaToken, anaId } = await setup();
       await changeRole(adminToken, anaId, 'ADMIN').expect(200);
       await addMember(anaToken).expect(404);
@@ -226,7 +226,7 @@ describe('Tenants y membresías (e2e)', () => {
       await addMember(anaToken).expect(403);
     });
 
-    it('no permite degradar al último administrador', async () => {
+    it('does not allow demoting the last administrator', async () => {
       const { adminToken, tenantId } = await setup();
       const adminId = await adminIdOf(adminToken);
 
@@ -238,14 +238,14 @@ describe('Tenants y membresías (e2e)', () => {
       expect(membership.role).toBe('ADMIN');
     });
 
-    it('es idempotente: pedir el rol actual responde 200 sin cambios', async () => {
+    it('is idempotent: requesting the current role responds 200 with no changes', async () => {
       const { adminToken, anaId } = await setup();
 
       const res = await changeRole(adminToken, anaId, 'MEMBER').expect(200);
       expect(res.body.role).toBe('MEMBER');
     });
 
-    it('un miembro sin rol admin no puede cambiar roles, ni siquiera el suyo', async () => {
+    it('a member without the admin role cannot change roles, not even their own', async () => {
       const { anaToken, anaId, tenantId } = await setup();
 
       await changeRole(anaToken, anaId, 'ADMIN').expect(403);
@@ -256,9 +256,9 @@ describe('Tenants y membresías (e2e)', () => {
       expect(membership.role).toBe('MEMBER');
     });
 
-    it('responde 404 si el usuario no es miembro de la organización', async () => {
+    it('responds 404 when the user is not a member of the organization', async () => {
       const { adminToken } = await setup();
-      const stranger = await loginUser('otro@test.com'); // existe, pero en otra organización
+      const stranger = await loginUser('other@test.com'); // exists, but in another organization
       const { sub: strangerId } = (await me(stranger).expect(200)).body;
 
       await changeRole(adminToken, strangerId, 'ADMIN').expect(404);
@@ -269,7 +269,7 @@ describe('Tenants y membresías (e2e)', () => {
       ).expect(404);
     });
 
-    it('valida el rol y el identificador', async () => {
+    it('validates the role and the identifier', async () => {
       const { adminToken, anaId } = await setup();
 
       await changeRole(adminToken, anaId, 'SUPERADMIN').expect(400);
@@ -277,14 +277,14 @@ describe('Tenants y membresías (e2e)', () => {
       await changeRole(adminToken, 'no-es-uuid', 'ADMIN').expect(400);
     });
 
-    it('otra organización no puede cambiar los roles de esta', async () => {
+    it('another organization cannot change the roles of this one', async () => {
       const { anaId } = await setup();
       const adminB = await loginUser('admin-b@test.com');
 
       await changeRole(adminB, anaId, 'ADMIN').expect(404);
     });
 
-    it('dos admins que se degradan a la vez nunca dejan la organización sin administrador', async () => {
+    it('two admins that demote each other at the same time never leave the organization without an administrator', async () => {
       const { adminToken, anaToken, anaId, tenantId } = await setup();
       const adminId = await adminIdOf(adminToken);
       await changeRole(adminToken, anaId, 'ADMIN').expect(200);
@@ -294,7 +294,7 @@ describe('Tenants y membresías (e2e)', () => {
         changeRole(anaToken, adminId, 'MEMBER'),
       ]);
 
-      // Una prospera; la otra recibe 409 (último admin) o 403 (ya la habían degradado)
+      // One succeeds; the other receives 409 (last admin) or 403 (it was already demoted)
       expect(results.filter((r) => r.status === 200)).toHaveLength(1);
       results
         .filter((r) => r.status !== 200)
@@ -304,7 +304,7 @@ describe('Tenants y membresías (e2e)', () => {
       ).toBe(1);
     });
 
-    it('dos admins que se expulsan a la vez nunca dejan la organización sin administrador', async () => {
+    it('two admins that remove each other at the same time never leave the organization without an administrator', async () => {
       const { adminToken, anaToken, anaId, tenantId } = await setup();
       const adminId = await adminIdOf(adminToken);
       await changeRole(adminToken, anaId, 'ADMIN').expect(200);

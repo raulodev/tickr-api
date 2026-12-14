@@ -6,12 +6,12 @@ import { I18nValidationExceptionFilter, I18nValidationPipe } from 'nestjs-i18n';
 export function setupApp(app: NestExpressApplication) {
   const config = app.get(ConfigService);
 
-  // Las descripciones con imágenes en base64 superan el límite de 100 KB de Express.
+  // Descriptions with base64 images exceed the 100 KB Express limit.
   app.useBodyParser('json', { limit: '10mb' });
 
   app.use(
     helmet({
-      // Swagger UI necesita scripts y estilos inline; el resto de la API responde JSON
+      // Swagger UI needs inline scripts and styles; the rest of the API returns JSON
       contentSecurityPolicy: {
         directives: {
           scriptSrc: [`'self'`, `'unsafe-inline'`],
@@ -22,7 +22,7 @@ export function setupApp(app: NestExpressApplication) {
     }),
   );
 
-  // Sin CORS_ORIGINS no se emiten cabeceras CORS y los navegadores bloquean los orígenes externos
+  // Without CORS_ORIGINS no CORS headers are sent and browsers block external origins
   const origins = (config.get<string>('CORS_ORIGINS') ?? '')
     .split(',')
     .map((origin) => origin.trim())
@@ -30,10 +30,10 @@ export function setupApp(app: NestExpressApplication) {
 
   if (origins.length > 0) {
     app.enableCors({
-      origin: origins, // lista exacta, nunca '*'
+      origin: origins, // exact list, never '*'
       methods: ['GET', 'POST', 'PATCH', 'DELETE'],
       allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language'],
-      exposedHeaders: ['Retry-After'], // para que el cliente lea cuándo reintentar tras un 429
+      exposedHeaders: ['Retry-After'], // so the client can read when to retry after a 429
       maxAge: 600,
     });
   }

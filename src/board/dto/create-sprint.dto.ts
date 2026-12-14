@@ -13,7 +13,7 @@ export class CreateSprintDto {
   @ApiProperty({
     required: false,
     description:
-      'Fecha de inicio en formato ISO. Por defecto, el día siguiente al fin del último sprint.',
+      'Start date in ISO format. By default, the day after the end of the last sprint.',
   })
   @IsOptional()
   @IsDateString(
@@ -22,7 +22,7 @@ export class CreateSprintDto {
   )
   startsAt?: string;
 
-  @ApiProperty({ minimum: 1, maximum: 4, description: 'Duración en semanas' })
+  @ApiProperty({ minimum: 1, maximum: 4, description: 'Duration in weeks' })
   @IsInt({ message: i18nValidationMessage('validation.BOARD_WEEKS_INVALID') })
   @Min(1, { message: i18nValidationMessage('validation.BOARD_WEEKS_INVALID') })
   @Max(4, { message: i18nValidationMessage('validation.BOARD_WEEKS_INVALID') })

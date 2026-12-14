@@ -35,7 +35,7 @@ export class UpdateIssueDto {
   @IsString({
     message: i18nValidationMessage('validation.ISSUE_DESCRIPTION_INVALID'),
   })
-  // Las imágenes se guardan como base64 dentro del markdown de la descripción.
+  // Images are stored as base64 inside the description markdown.
   @MaxLength(2_000_000, {
     message: i18nValidationMessage('validation.ISSUE_DESCRIPTION_MAX_LENGTH'),
   })

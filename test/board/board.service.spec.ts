@@ -10,7 +10,7 @@ import { BoardService } from '../../src/board/board.service.js';
 import { TENANT_DB } from '../../src/prisma/tenant-db.provider.js';
 import { Prisma, Role } from '../../src/generated/prisma/client.js';
 
-// Los enums deben estar porque los DTOs los usan en @IsEnum al cargarse el módulo
+// The enums must be present because the DTOs use them in @IsEnum when the module loads
 vi.mock('../generated/prisma/client', () => {
   class PrismaClientKnownRequestError extends Error {
     code: string;
@@ -138,7 +138,7 @@ describe('BoardService', () => {
   });
 
   describe('getBoard', () => {
-    it('crea el tablero la primera vez y devuelve las columnas del enum', async () => {
+    it('creates the board the first time and returns the columns from the enum', async () => {
       const result = await service.getBoard(user, 'project-1');
 
       expect(db.agileBoard.upsert).toHaveBeenCalledWith({
@@ -168,7 +168,7 @@ describe('BoardService', () => {
       });
     });
 
-    it('abre el sprint que contiene la fecha de hoy', async () => {
+    it('opens the sprint that contains today\'s date', async () => {
       db.sprint.findMany.mockResolvedValue([
         sprintRow({
           id: 'sprint-1',
@@ -199,7 +199,7 @@ describe('BoardService', () => {
       );
     });
 
-    it('abre el sprint pedido aunque no sea el actual', async () => {
+    it('opens the requested sprint even when it is not the current one', async () => {
       const sprints = [
         sprintRow({
           id: 'sprint-1',
@@ -220,7 +220,7 @@ describe('BoardService', () => {
       );
     });
 
-    it('lanza 404 si el sprint pedido no existe', async () => {
+    it('throws 404 when the requested sprint does not exist', async () => {
       db.sprint.findMany.mockResolvedValue([sprintRow()]);
 
       await expect(
@@ -228,7 +228,7 @@ describe('BoardService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('agrupa las tarjetas por estado con su posición y cuenta solo el WIP activo', async () => {
+    it('groups the cards by status with their position and counts only active WIP', async () => {
       db.sprint.findMany.mockResolvedValue([sprintRow({ number: 2 })]);
       db.sprintItem.findMany.mockResolvedValue([
         { position: 0, issue: issueRow('IN_PROGRESS') },
@@ -257,7 +257,7 @@ describe('BoardService', () => {
       expect(result.wip).toMatchObject({ count: 2, atLimit: false });
     });
 
-    it('filtra las tarjetas de un responsable y deja el WIP y el backlog completos', async () => {
+    it('filters the cards of one assignee and leaves WIP and backlog complete', async () => {
       db.sprint.findMany.mockResolvedValue([sprintRow()]);
       db.sprintItem.findMany.mockResolvedValue([
         {
@@ -295,12 +295,12 @@ describe('BoardService', () => {
       ]);
       expect(result.columns[3].count).toBe(0);
       expect(result.totalCards).toBe(1);
-      // El WIP y el backlog no dependen del filtro
+      // WIP and backlog do not depend on the filter
       expect(result.wip).toMatchObject({ count: 2 });
       expect(result.backlog).toHaveLength(1);
     });
 
-    it('marca el límite cuando el WIP llega a 10 y el aviso desde 8', async () => {
+    it('marks the limit when WIP reaches 10 and the warning from 8', async () => {
       db.sprint.findMany.mockResolvedValue([sprintRow()]);
       db.sprintItem.findMany.mockResolvedValue(
         Array.from({ length: 10 }, (_, index) => ({
@@ -340,7 +340,7 @@ describe('BoardService', () => {
       });
     });
 
-    it('lanza 404 si el proyecto no existe o es de otra organización', async () => {
+    it('throws 404 when the project does not exist or belongs to another organization', async () => {
       db.project.findUnique.mockResolvedValue(null);
 
       await expect(service.getBoard(user, 'no-existe')).rejects.toThrow(
@@ -370,7 +370,7 @@ describe('BoardService', () => {
       vi.spyOn(service, 'getBoard').mockResolvedValue({} as never);
     });
 
-    it('crea el siguiente sprint vacío sin cerrar el anterior', async () => {
+    it('creates the next empty sprint without closing the previous one', async () => {
       await service.createSprint(user, 'project-1', {
         durationWeeks: 2,
         carryOver: false,
@@ -388,7 +388,7 @@ describe('BoardService', () => {
       expect(tx.sprintItem.createMany).not.toHaveBeenCalled();
     });
 
-    it('usa la fecha pedida y calcula el fin', async () => {
+    it('uses the requested date and computes the end', async () => {
       await service.createSprint(user, 'project-1', {
         startsAt: '2027-01-04',
         durationWeeks: 3,
@@ -403,7 +403,7 @@ describe('BoardService', () => {
       });
     });
 
-    it('trae los pendientes del sprint anterior', async () => {
+    it('brings the pending items from the previous sprint', async () => {
       await service.createSprint(user, 'project-1', {
         durationWeeks: 2,
         carryOver: true,
@@ -427,7 +427,7 @@ describe('BoardService', () => {
       });
     });
 
-    it('rechaza con 409 un sprint que se cruza con otro', async () => {
+    it('rejects with 409 a sprint that overlaps another one', async () => {
       tx.sprint.findFirst
         .mockReset()
         .mockResolvedValueOnce(lastSprint)
@@ -442,7 +442,7 @@ describe('BoardService', () => {
       expect(tx.sprint.create).not.toHaveBeenCalled();
     });
 
-    it('convierte la fecha duplicada en 409', async () => {
+    it('converts the duplicate date into 409', async () => {
       db.$transaction.mockRejectedValue(prismaError('P2002'));
 
       await expect(
@@ -461,7 +461,7 @@ describe('BoardService', () => {
       vi.spyOn(service, 'getBoard').mockResolvedValue({} as never);
     });
 
-    it('agrega la tarea al final de su columna', async () => {
+    it('adds the task at the end of its column', async () => {
       db.issue.findFirst.mockResolvedValue({ id: 'issue-1', status: 'OPEN' });
       db.sprintItem.findUnique.mockResolvedValue(null);
       db.sprintItem.count.mockResolvedValue(2);
@@ -482,7 +482,7 @@ describe('BoardService', () => {
       });
     });
 
-    it('rechaza una tarea que ya está en el sprint', async () => {
+    it('rejects a task that is already in the sprint', async () => {
       db.issue.findFirst.mockResolvedValue({ id: 'issue-1', status: 'OPEN' });
       db.sprintItem.findUnique.mockResolvedValue({ id: 'item-1' });
 
@@ -492,7 +492,7 @@ describe('BoardService', () => {
       expect(db.sprintItem.create).not.toHaveBeenCalled();
     });
 
-    it('rechaza una tarea de otro proyecto', async () => {
+    it('rejects a task from another project', async () => {
       db.issue.findFirst.mockResolvedValue(null);
 
       await expect(service.addIssue(user, 'project-1', dto)).rejects.toThrow(
@@ -500,7 +500,7 @@ describe('BoardService', () => {
       );
     });
 
-    it('lanza 404 si el sprint no existe', async () => {
+    it('throws 404 when the sprint does not exist', async () => {
       db.sprint.findFirst.mockResolvedValue(null);
 
       await expect(service.addIssue(user, 'project-1', dto)).rejects.toThrow(
@@ -508,7 +508,7 @@ describe('BoardService', () => {
       );
     });
 
-    it('rechaza con 400 un sprint terminado', async () => {
+    it('rejects a finished sprint with 400', async () => {
       db.sprint.findFirst.mockResolvedValue(
         sprintRow({ endsAt: new Date('2020-01-01T00:00:00Z') }),
       );
@@ -526,7 +526,7 @@ describe('BoardService', () => {
       );
     });
 
-    it('saca la tarjeta y renumera su columna', async () => {
+    it('takes the card out and renumbers its column', async () => {
       db.sprintItem.findUnique.mockResolvedValue({
         id: 'item-1',
         issue: { status: 'OPEN' },
@@ -552,7 +552,7 @@ describe('BoardService', () => {
       });
     });
 
-    it('lanza 404 si la tarea no está en el sprint', async () => {
+    it('throws 404 when the task is not in the sprint', async () => {
       db.sprintItem.findUnique.mockResolvedValue(null);
 
       await expect(
@@ -569,7 +569,7 @@ describe('BoardService', () => {
       vi.spyOn(service, 'getBoard').mockResolvedValue({} as never);
     });
 
-    it('rechaza con 422 el movimiento que supera el límite WIP', async () => {
+    it('rejects with 422 the move that exceeds the WIP limit', async () => {
       db.sprintItem.findUnique.mockResolvedValue({
         id: 'item-1',
         issue: { status: 'OPEN' },
@@ -586,7 +586,7 @@ describe('BoardService', () => {
       expect(db.$transaction).not.toHaveBeenCalled();
     });
 
-    it('cambia el estado, reordena ambas columnas y registra el evento', async () => {
+    it('changes the status, reorders both columns and records the event', async () => {
       db.sprintItem.findUnique.mockResolvedValue({
         id: 'item-1',
         issue: { status: 'OPEN' },
@@ -634,7 +634,7 @@ describe('BoardService', () => {
       });
     });
 
-    it('reordena dentro de la misma columna sin evento ni consulta WIP', async () => {
+    it('reorders inside the same column with no event and no WIP query', async () => {
       db.sprintItem.findUnique.mockResolvedValue({
         id: 'item-1',
         issue: { status: 'OPEN' },
@@ -663,7 +663,7 @@ describe('BoardService', () => {
       });
     });
 
-    it('lanza 404 si la tarea no está en el sprint', async () => {
+    it('throws 404 when the task is not in the sprint', async () => {
       db.sprintItem.findUnique.mockResolvedValue(null);
 
       await expect(

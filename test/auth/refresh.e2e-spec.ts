@@ -75,7 +75,7 @@ describe('Refresh tokens (e2e)', () => {
     await app.close();
   });
 
-  it('guarda el refresh token como hash y lo rota por un token nuevo', async () => {
+  it('stores the refresh token as a hash and rotates it for a new token', async () => {
     const session = await login('ana@test.com');
 
     expect(
@@ -97,7 +97,7 @@ describe('Refresh tokens (e2e)', () => {
     await refresh(refreshed.body.refresh_token).expect(200);
   });
 
-  it('al reutilizar un token revoca todos los tokens de su familia', async () => {
+  it('reusing a token revokes all the tokens of its family', async () => {
     const session = await login('ana@test.com');
     const firstRefresh = await refresh(session.refresh_token).expect(200);
 
@@ -105,7 +105,7 @@ describe('Refresh tokens (e2e)', () => {
     await refresh(firstRefresh.body.refresh_token).expect(401);
   });
 
-  it('rechaza tokens desconocidos, expirados y cuerpos inválidos', async () => {
+  it('rejects unknown and expired tokens and invalid bodies', async () => {
     await refresh('unknown-token').expect(401);
     await api().post('/api/auth/refresh').send({}).expect(400);
 
@@ -118,7 +118,7 @@ describe('Refresh tokens (e2e)', () => {
     await refresh(session.refresh_token).expect(401);
   });
 
-  it('permite renovar la sesión si la organización indicada pertenece al usuario', async () => {
+  it('allows renewing the session when the given organization belongs to the user', async () => {
     const session = await login('ana@test.com');
     const tenantId = session.organizations[0].id as string;
 

@@ -2,10 +2,10 @@ import { execSync } from 'node:child_process';
 import { TEST_DATABASE_URL } from './test-env.js';
 
 export default function setup() {
-  // Protección: estos tests borran datos, nunca deben apuntar a la base de desarrollo
+  // Safety: these tests delete data, so they must never point to the development database
   if (!TEST_DATABASE_URL.includes('test')) {
     throw new Error(
-      'DATABASE_URL_TEST debe apuntar a una base de datos de pruebas',
+      'DATABASE_URL_TEST must point to a test database',
     );
   }
   execSync('npx prisma migrate deploy', {

@@ -5,7 +5,7 @@ import { CommentService } from '../../src/comment/comment.service.js';
 import { TENANT_DB } from '../../src/prisma/tenant-db.provider.js';
 import { Prisma, Role } from '../../src/generated/prisma/client.js';
 
-// Evita cargar el cliente real de Prisma; el servicio necesita la clase de error y el enum Role
+// Avoids loading the real Prisma client; the service needs the error class and the Role enum
 vi.mock('../generated/prisma/client', () => {
   class PrismaClientKnownRequestError extends Error {
     code: string;
@@ -72,7 +72,7 @@ describe('CommentService', () => {
   });
 
   describe('list', () => {
-    it('devuelve la página en orden cronológico con su metadata', async () => {
+    it('returns the page newest first with its metadata', async () => {
       db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
       db.comment.findMany.mockResolvedValue([commentRow]);
       db.comment.count.mockResolvedValue(25);
@@ -82,7 +82,7 @@ describe('CommentService', () => {
       expect(db.comment.findMany).toHaveBeenCalledWith({
         where: { issueId: 'issue-1' },
         include,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: 10,
         take: 10,
       });
@@ -95,7 +95,7 @@ describe('CommentService', () => {
       });
     });
 
-    it('comprueba antes que la incidencia exista', async () => {
+    it('checks that the issue exists first', async () => {
       db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
       db.comment.findMany.mockResolvedValue([]);
       db.comment.count.mockResolvedValue(0);
@@ -108,7 +108,7 @@ describe('CommentService', () => {
       });
     });
 
-    it('lanza NotFoundException y no consulta comentarios si la incidencia no existe', async () => {
+    it('throws NotFoundException and does not query comments when the issue does not exist', async () => {
       db.issue.findUnique.mockResolvedValue(null);
 
       await expect(
@@ -125,7 +125,7 @@ describe('CommentService', () => {
   describe('create', () => {
     const dto = { body: 'Hola' };
 
-    it('crea el comentario con el autor y la organización del usuario autenticado', async () => {
+    it('creates the comment with the author and organization of the authenticated user', async () => {
       db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
       db.comment.create.mockResolvedValue(commentRow);
 
@@ -143,23 +143,23 @@ describe('CommentService', () => {
       expect(result).toEqual(commentRow);
     });
 
-    it('usa sub como autor y tenantId como organización, no al revés', async () => {
+    it('uses sub as the author and tenantId as the organization, not the other way around', async () => {
       db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
       db.comment.create.mockResolvedValue(commentRow);
 
       await service.create(
-        { ...author, sub: 'otro-user', tenantId: 'otro-tenant' },
+        { ...author, sub: 'other-user', tenantId: 'other-tenant' },
         'issue-1',
         dto,
       );
 
       expect(db.comment.create.mock.calls[0][0].data).toMatchObject({
-        authorId: 'otro-user',
-        tenantId: 'otro-tenant',
+        authorId: 'other-user',
+        tenantId: 'other-tenant',
       });
     });
 
-    it('comprueba la incidencia antes de escribir', async () => {
+    it('checks the issue before writing', async () => {
       db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
       db.comment.create.mockResolvedValue(commentRow);
 
@@ -170,7 +170,7 @@ describe('CommentService', () => {
       );
     });
 
-    it('lanza NotFoundException y no crea nada si la incidencia no existe', async () => {
+    it('throws NotFoundException and creates nothing when the issue does not exist', async () => {
       db.issue.findUnique.mockResolvedValue(null);
 
       await expect(service.create(author, 'no-existe', dto)).rejects.toThrow(
@@ -179,7 +179,7 @@ describe('CommentService', () => {
       expect(db.comment.create).not.toHaveBeenCalled();
     });
 
-    it('convierte P2003 (la incidencia desapareció durante la escritura) en 404', async () => {
+    it('converts P2003 (the issue disappeared during the write) into 404', async () => {
       db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
       db.comment.create.mockRejectedValue(prismaError('P2003'));
 
@@ -191,7 +191,7 @@ describe('CommentService', () => {
       );
     });
 
-    it('relanza los demás errores sin convertirlos', async () => {
+    it('rethrows the other errors without converting them', async () => {
       const error = prismaError('P2002');
       db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
       db.comment.create.mockRejectedValue(error);
@@ -201,7 +201,7 @@ describe('CommentService', () => {
   });
 
   describe('update', () => {
-    it('el autor edita el texto de su comentario', async () => {
+    it('the author edits the text of their comment', async () => {
       db.comment.findUnique.mockResolvedValue(commentRow);
       db.comment.update.mockResolvedValue({ ...commentRow, body: 'Editado' });
 
@@ -217,15 +217,15 @@ describe('CommentService', () => {
       expect(result.body).toBe('Editado');
     });
 
-    it('solo escribe el texto, aunque lleguen otros campos', async () => {
+    it('writes only the text, even when other fields arrive', async () => {
       db.comment.findUnique.mockResolvedValue(commentRow);
       db.comment.update.mockResolvedValue(commentRow);
 
       await service.update(author, 'comment-1', {
         body: 'Editado',
-        authorId: 'otro-user',
-        issueId: 'otra-incidencia',
-        tenantId: 'otro-tenant',
+        authorId: 'other-user',
+        issueId: 'other-issue',
+        tenantId: 'other-tenant',
       } as never);
 
       expect(db.comment.update.mock.calls[0][0].data).toEqual({
@@ -233,7 +233,7 @@ describe('CommentService', () => {
       });
     });
 
-    it('lanza ForbiddenException si lo edita otro miembro y no escribe', async () => {
+    it('throws ForbiddenException when another member edits it, and writes nothing', async () => {
       db.comment.findUnique.mockResolvedValue(commentRow);
 
       await expect(
@@ -245,7 +245,7 @@ describe('CommentService', () => {
       expect(db.comment.update).not.toHaveBeenCalled();
     });
 
-    it('ni siquiera un admin puede editar el comentario de otro', async () => {
+    it('not even an admin can edit the comment of another user', async () => {
       db.comment.findUnique.mockResolvedValue(commentRow);
 
       await expect(
@@ -254,7 +254,7 @@ describe('CommentService', () => {
       expect(db.comment.update).not.toHaveBeenCalled();
     });
 
-    it('lanza NotFoundException y no escribe si el comentario no existe', async () => {
+    it('throws NotFoundException and writes nothing when the comment does not exist', async () => {
       db.comment.findUnique.mockResolvedValue(null);
 
       await expect(
@@ -268,7 +268,7 @@ describe('CommentService', () => {
   });
 
   describe('remove', () => {
-    it('el autor borra su comentario', async () => {
+    it('the author deletes their comment', async () => {
       db.comment.findUnique.mockResolvedValue(commentRow);
       db.comment.delete.mockResolvedValue(commentRow);
 
@@ -280,7 +280,7 @@ describe('CommentService', () => {
       });
     });
 
-    it('un admin puede borrar el comentario de otro (moderación)', async () => {
+    it('an admin can delete the comment of another user (moderation)', async () => {
       db.comment.findUnique.mockResolvedValue(commentRow);
       db.comment.delete.mockResolvedValue(commentRow);
 
@@ -290,7 +290,7 @@ describe('CommentService', () => {
       });
     });
 
-    it('lanza ForbiddenException si otro miembro intenta borrarlo y no borra', async () => {
+    it('throws ForbiddenException when another member tries to delete it, and deletes nothing', async () => {
       db.comment.findUnique.mockResolvedValue(commentRow);
 
       await expect(service.remove(stranger, 'comment-1')).rejects.toThrow(
@@ -302,7 +302,7 @@ describe('CommentService', () => {
       expect(db.comment.delete).not.toHaveBeenCalled();
     });
 
-    it('lanza NotFoundException y no borra si el comentario no existe', async () => {
+    it('throws NotFoundException and deletes nothing when the comment does not exist', async () => {
       db.comment.findUnique.mockResolvedValue(null);
 
       await expect(service.remove(admin, 'no-existe')).rejects.toThrow(

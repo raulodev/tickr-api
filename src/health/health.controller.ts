@@ -15,14 +15,14 @@ import { HealthService } from './health.service.js';
 export class HealthController {
   constructor(private health: HealthService) {}
 
-  /** Liveness: el proceso responde. No depende de nada externo. */
+  /** Liveness: the process responds. It depends on nothing external. */
   @Get('live')
   @ApiOkResponse({ type: HealthLiveResponseDto })
   live() {
     return { status: 'ok' };
   }
 
-  /** Readiness: la app puede atender peticiones (base de datos disponible). */
+  /** Readiness: the app can serve requests (database available). */
   @Get('ready')
   @ApiOkResponse({ type: HealthReadinessResponseDto })
   @ApiServiceUnavailableResponse({ type: HealthReadinessResponseDto })

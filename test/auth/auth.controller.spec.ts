@@ -38,13 +38,13 @@ describe('AuthController', () => {
     controller = module.get(AuthController);
   });
 
-  it('me devuelve el usuario del token', () => {
+  it('me returns the user from the token', () => {
     const user = { sub: 'user-1', tenantId: 'tenant-1', role: 'ADMIN' };
 
     expect(controller.me({ user })).toEqual(user);
   });
 
-  it('refresh delega en el servicio con el DTO completo', async () => {
+  it('refresh delegates to the service with the full DTO', async () => {
     const dto = { refreshToken: 'token', tenantId: 'tenant-1' };
     authService.refresh.mockResolvedValue({
       access_token: 'a',
@@ -58,13 +58,13 @@ describe('AuthController', () => {
     expect(authService.refresh).toHaveBeenCalledWith(dto);
   });
 
-  it('logout pasa solo el refresh token', async () => {
+  it('logout passes only the refresh token', async () => {
     await controller.logout({ refreshToken: 'token' });
 
     expect(authService.logout).toHaveBeenCalledWith('token');
   });
 
-  it('logoutAll pasa el id del usuario autenticado, no el de la organización', async () => {
+  it('logoutAll passes the id of the authenticated user, not the organization id', async () => {
     await controller.logoutAll({
       sub: 'user-1',
       tenantId: 'tenant-1',
@@ -74,7 +74,7 @@ describe('AuthController', () => {
     expect(authService.logoutAll).toHaveBeenCalledWith('user-1');
   });
 
-  it('deleteAccount pasa el id del usuario autenticado', async () => {
+  it('deleteAccount passes the id of the authenticated user', async () => {
     await controller.deleteAccount({
       sub: 'user-1',
       tenantId: 'tenant-1',
@@ -84,7 +84,7 @@ describe('AuthController', () => {
     expect(authService.deleteAccount).toHaveBeenCalledWith('user-1');
   });
 
-  it('refresh responde 200 y logout y logout-all responden 204', () => {
+  it('refresh responds 200 and logout and logout-all respond 204', () => {
     const code = (handler: keyof AuthController) =>
       Reflect.getMetadata('__httpCode__', AuthController.prototype[handler]);
 

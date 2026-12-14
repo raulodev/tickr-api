@@ -26,7 +26,7 @@ const include = {
   assignee: { select: userSelect },
 } as const;
 
-// La lista no trae la descripción: puede incluir imágenes en base64 y pesa mucho.
+// The list does not include the description: it can hold base64 images and is very heavy.
 const listSelect = {
   id: true,
   tenantId: true,
@@ -46,7 +46,7 @@ const listSelect = {
 } as const;
 type IssueListRow = Prisma.IssueGetPayload<{ select: typeof listSelect }>;
 
-/** Añade la clave visible (TKR-12) y oculta el objeto project interno */
+/** Adds the visible key (TKR-12) and hides the internal project object */
 const toResponse = <T extends { project: { key: string }; number: number }>({
   project,
   ...issue
@@ -59,7 +59,7 @@ const toResponse = <T extends { project: { key: string }; number: number }>({
 export class IssueService {
   constructor(
     @InjectTenantDb() private db: ScopedPrismaClient,
-    private prisma: PrismaService, // Membership no tiene tenant scoping: se consulta con tenantId explícito
+    private prisma: PrismaService, // Membership has no tenant scoping: query it with an explicit tenantId
   ) {}
 
   async list(query: ListIssuesQueryDto) {
@@ -99,7 +99,7 @@ export class IssueService {
 
     try {
       const issue = await this.db.$transaction(async (tx) => {
-        // El UPDATE bloquea la fila del proyecto hasta el commit: los números se asignan de uno en uno
+        // The UPDATE locks the project row until the commit: numbers are assigned one by one
         const { issueCounter } = await tx.project.update({
           where: { id: dto.projectId },
           data: { issueCounter: { increment: 1 } },
@@ -134,7 +134,7 @@ export class IssueService {
       });
       return toResponse(issue);
     } catch (e) {
-      // P2025: el proyecto no existe (o es de otra organización: el cliente scoped no lo ve)
+      // P2025: the project does not exist (or belongs to another organization: the scoped client cannot see it)
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2025'
@@ -146,17 +146,17 @@ export class IssueService {
   }
 
   async update(user: AuthUser, id: string, dto: UpdateIssueDto) {
-    await this.getOrFail(id); // 404 antes que cualquier otra validación
+    await this.getOrFail(id); // 404 before any other validation
     if (dto.assigneeId) await this.assertMember(user.tenantId, dto.assigneeId);
 
     try {
       const issue = await this.db.$transaction(async (tx) => {
-        // Esta escritura bloquea la fila hasta el commit: las ediciones simultáneas se aplican de una en una
+        // This write locks the row until the commit: concurrent edits apply one at a time
         await tx.issue.update({
           where: { id },
           data: { updatedAt: new Date() },
         });
-        // Ya con el bloqueo, estos son los valores realmente vigentes
+        // With the lock held, these are the values that are really current
         const current = await tx.issue.findUniqueOrThrow({ where: { id } });
 
         const updated = await tx.issue.update({
@@ -187,7 +187,7 @@ export class IssueService {
       });
       return toResponse(issue);
     } catch (e) {
-      // P2025: la incidencia se borró mientras se editaba
+      // P2025: the issue was deleted while it was being edited
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2025'
@@ -211,7 +211,7 @@ export class IssueService {
       this.db.issueEvent.findMany({
         where,
         include: { actor: { select: { id: true, name: true, email: true } } },
-        orderBy: { seq: 'desc' }, // del más reciente al más antiguo
+        orderBy: { seq: 'desc' }, // from newest to oldest
         skip: (page - 1) * limit,
         take: limit,
       }),
