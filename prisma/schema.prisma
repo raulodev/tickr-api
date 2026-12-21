@@ -113,6 +113,7 @@ model Issue {
   comments    Comment[]
   issueEvents IssueEvent[]
   sprintItems SprintItem[]
+  subtasks    Subtask[]
 
   @@unique([tenantId, id])
   @@unique([projectId, number])
@@ -171,6 +172,21 @@ model SprintItem {
   @@unique([sprintId, issueId])
   @@index([tenantId, sprintId])
   @@index([issueId])
+}
+
+// Checklist items inside an issue. The content is plain text.
+model Subtask {
+  id        String   @id @default(uuid())
+  tenantId  String
+  issueId   String
+  content   String
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  issue Issue @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, issueId, createdAt])
 }
 
 model Comment {

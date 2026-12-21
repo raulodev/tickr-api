@@ -33,5 +33,8 @@
   "BOARD_START_DATE_INVALID": "La fecha de inicio del sprint no es válida",
   "BOARD_WEEKS_INVALID": "La duración del sprint debe ser un número entero entre 1 y 4 semanas",
   "BOARD_CARRY_OVER_INVALID": "El valor de traer pendientes debe ser verdadero o falso",
-  "POSITION_INVALID": "La posición debe ser un número entero entre 0 y 1000"
+  "POSITION_INVALID": "La posición debe ser un número entero entre 0 y 1000",
+  "SUBTASK_CONTENT_REQUIRED": "El contenido de la subtarea es obligatorio",
+  "SUBTASK_CONTENT_MAX_LENGTH": "El contenido de la subtarea no puede superar los {constraints.0} caracteres",
+  "SUBTASK_COMPLETED_INVALID": "El valor de completada debe ser verdadero o falso"
 }

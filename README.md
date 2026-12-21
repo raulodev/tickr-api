@@ -102,6 +102,8 @@ Do not commit `.env` or real database credentials. CORS remains disabled when
 - Metrics for issue status, project workload, assignee workload, throughput,
   cycle time, stalled issues, comments, and first response.
 - Issue comments with author-only editing and author or administrator deletion.
+- Issue subtasks with plain-text content, a completed flag, and creation and
+  update timestamps.
 - English and Spanish validation messages selected by `?lang=` or
   `Accept-Language`.
 - Request throttling, security headers, tenant-aware database access, liveness,
@@ -144,6 +146,8 @@ groups:
 | `/api/projects/:projectId/board/issues` | Add, remove, or move board cards. |
 | `/api/issues/:issueId/comments` | List or create issue comments. |
 | `/api/comments/:id` | Update or delete a comment. |
+| `/api/issues/:issueId/subtasks` | List or create issue subtasks. |
+| `/api/subtasks/:id` | Update (content or completion) or delete a subtask. |
 | `GET /api/metrics/summary` | Read organization metrics, optionally filtered by project or assignee. |
 | `GET /api/health/live` | Check process liveness. |
 | `GET /api/health/ready` | Check database readiness. |
@@ -162,6 +166,7 @@ The database is centered around tenants and memberships:
 - `Project` belongs to one tenant and has a tenant-unique key.
 - `Issue` belongs to one project and has a project-local sequential number.
 - `Comment` belongs to an issue and records its author.
+- `Subtask` belongs to an issue and stores its text and completion state.
 - `IssueEvent` stores creation and field-change history.
 - `AgileBoard`, `Sprint`, and `SprintItem` represent board cards and sprints.
 
@@ -230,6 +235,7 @@ The database host in `DATABASE_URL` must be reachable from inside the container.
 - `src/issue/` - issue CRUD, filtering, history, numbering, and labels.
 - `src/board/` - boards, sprints, backlog, card positions, and WIP.
 - `src/comment/` - issue comments.
+- `src/subtask/` - issue subtasks.
 - `src/metrics/` - tenant project and assignee metrics.
 - `src/health/` - liveness and database readiness endpoints.
 - `src/prisma/` - Prisma setup and tenant-scoped database access.

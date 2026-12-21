@@ -13,6 +13,7 @@ import { IssueModule } from './issue/issue.module.js';
 import { MetricsModule } from './metrics/metrics.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProjectModule } from './project/project.module.js';
+import { SubtaskModule } from './subtask/subtask.module.js';
 import { TenantModule } from './tenant/tenant.module.js';
 import { UsersModule } from './users/users.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -54,6 +55,7 @@ import { HealthModule } from './health/health.module.js';
     IssueModule,
     BoardModule,
     CommentModule,
+    SubtaskModule,
     MetricsModule,
     HealthModule,
   ],
