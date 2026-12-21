@@ -103,6 +103,15 @@ const toSprint = (sprint: SprintRow, now = new Date()) => ({
   state: sprintState(sprint, now),
 });
 
+// The sprint that opens by default: today's sprint, else the last one started, else the first.
+const pickSprint = <T extends Pick<SprintRow, 'startsAt' | 'endsAt'>>(
+  sprints: T[],
+  now: Date,
+): T | undefined =>
+  sprints.find((sprint) => sprintState(sprint, now) === 'ACTIVE') ??
+  [...sprints].reverse().find((sprint) => sprint.startsAt <= now) ??
+  sprints[0];
+
 @Injectable()
 export class BoardService {
   constructor(@InjectTenantDb() private db: ScopedPrismaClient) {}
@@ -129,9 +138,7 @@ export class BoardService {
     // Without a requested sprint, today's sprint opens; if there is none, the last one started.
     const selected = sprintId
       ? sprints.find((sprint) => sprint.id === sprintId)
-      : (current ??
-        [...sprints].reverse().find((sprint) => sprint.startsAt <= now) ??
-        sprints[0]);
+      : pickSprint(sprints, now);
 
     if (sprintId && !selected) {
       throw new NotFoundException(t('board.SPRINT_NOT_FOUND'));
@@ -177,6 +184,53 @@ export class BoardService {
       totalCards: visible.length,
       backlog: await this.listBacklog(projectId, selected?.id),
     };
+  }
+
+  // One board per project: projects without a board get one here.
+  async listBoards(user: AuthUser) {
+    const projects = await this.db.project.findMany({
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        key: true,
+        board: {
+          select: {
+            id: true,
+            sprints: {
+              select: {
+                ...sprintSelect,
+                _count: { select: { items: true } },
+              },
+              orderBy: { number: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    const now = new Date();
+    return Promise.all(
+      projects.map(async (project) => {
+        const board =
+          project.board ??
+          (await this.getOrCreateBoard(user.tenantId, project.id));
+        const summary = {
+          id: board.id,
+          project: { id: project.id, name: project.name, key: project.key },
+        };
+        const selected = pickSprint(project.board?.sprints ?? [], now);
+        if (!selected) {
+          return { ...summary, sprint: null, totalCards: 0 };
+        }
+        const { _count, ...sprint } = selected;
+        return {
+          ...summary,
+          sprint: toSprint(sprint, now),
+          totalCards: _count.items,
+        };
+      }),
+    );
   }
 
   async createSprint(

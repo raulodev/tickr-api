@@ -68,7 +68,7 @@ describe('BoardService', () => {
   };
 
   const db = {
-    project: { findUnique: vi.fn() },
+    project: { findUnique: vi.fn(), findMany: vi.fn() },
     agileBoard: { upsert: vi.fn(), findUnique: vi.fn() },
     sprint: { findFirst: vi.fn(), findMany: vi.fn() },
     sprintItem: {
@@ -347,6 +347,137 @@ describe('BoardService', () => {
         'project.NOT_FOUND',
       );
       expect(db.agileBoard.upsert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listBoards', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+
+    const sprintsWithCount = (items: number) => [
+      sprintRow({
+        id: 'sprint-1',
+        number: 1,
+        startsAt: new Date(now - 10 * DAY),
+        endsAt: new Date(now - 3 * DAY),
+        _count: { items: 5 },
+      }),
+      sprintRow({
+        id: 'sprint-2',
+        number: 2,
+        startsAt: new Date(now - DAY),
+        endsAt: new Date(now + DAY),
+        _count: { items },
+      }),
+      sprintRow({
+        id: 'sprint-3',
+        number: 3,
+        startsAt: new Date(now + 5 * DAY),
+        endsAt: new Date(now + 12 * DAY),
+        _count: { items: 0 },
+      }),
+    ];
+
+    it('returns one board per project and creates the missing board', async () => {
+      db.project.findMany.mockResolvedValue([
+        {
+          ...project,
+          board: { id: 'board-1', sprints: sprintsWithCount(2) },
+        },
+        {
+          id: 'project-2',
+          name: 'Web',
+          key: 'WEB',
+          board: null,
+        },
+      ]);
+      db.agileBoard.upsert.mockResolvedValue({ id: 'board-2', wipLimit: 10 });
+
+      const result = await service.listBoards(user);
+
+      expect(db.project.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        }),
+      );
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        id: 'board-1',
+        project: { id: 'project-1', name: 'Tickr', key: 'TKR' },
+        sprint: expect.objectContaining({ id: 'sprint-2', state: 'ACTIVE' }),
+        totalCards: 2,
+      });
+      expect(result[0].sprint).not.toHaveProperty('_count');
+      expect(result[1]).toEqual({
+        id: 'board-2',
+        project: { id: 'project-2', name: 'Web', key: 'WEB' },
+        sprint: null,
+        totalCards: 0,
+      });
+      expect(db.agileBoard.upsert).toHaveBeenCalledTimes(1);
+      expect(db.agileBoard.upsert).toHaveBeenCalledWith({
+        where: { projectId: 'project-2' },
+        create: { tenantId: 'tenant-1', projectId: 'project-2' },
+        update: {},
+        select: { id: true, wipLimit: true },
+      });
+    });
+
+    it('returns an empty list when there are no projects', async () => {
+      db.project.findMany.mockResolvedValue([]);
+
+      await expect(service.listBoards(user)).resolves.toEqual([]);
+    });
+
+    it('returns a board without sprints and with no cards', async () => {
+      db.project.findMany.mockResolvedValue([
+        { ...project, board: { id: 'board-1', sprints: [] } },
+      ]);
+
+      await expect(service.listBoards(user)).resolves.toEqual([
+        {
+          id: 'board-1',
+          project: { id: 'project-1', name: 'Tickr', key: 'TKR' },
+          sprint: null,
+          totalCards: 0,
+        },
+      ]);
+      expect(db.agileBoard.upsert).not.toHaveBeenCalled();
+    });
+
+    it('uses the last started sprint when there is no active sprint', async () => {
+      db.project.findMany.mockResolvedValue([
+        {
+          ...project,
+          board: {
+            id: 'board-1',
+            sprints: [
+              sprintRow({
+                id: 'sprint-old',
+                number: 1,
+                startsAt: new Date(now - 20 * DAY),
+                endsAt: new Date(now - 10 * DAY),
+                _count: { items: 4 },
+              }),
+              sprintRow({
+                id: 'sprint-future',
+                number: 2,
+                startsAt: new Date(now + 5 * DAY),
+                endsAt: new Date(now + 12 * DAY),
+                _count: { items: 0 },
+              }),
+            ],
+          },
+        },
+      ]);
+
+      const result = await service.listBoards(user);
+
+      expect(result[0].sprint).toMatchObject({
+        id: 'sprint-old',
+        state: 'COMPLETED',
+      });
+      expect(result[0].totalCards).toBe(4);
     });
   });
 
