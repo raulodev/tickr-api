@@ -31,7 +31,7 @@ export function setupApp(app: NestExpressApplication) {
   if (origins.length > 0) {
     app.enableCors({
       origin: origins, // exact list, never '*'
-      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
       allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language'],
       exposedHeaders: ['Retry-After'], // so the client can read when to retry after a 429
       maxAge: 600,

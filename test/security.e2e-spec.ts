@@ -84,6 +84,7 @@ describe('HTTP security (e2e)', () => {
 
       expect(res.headers['access-control-allow-origin']).toBe(other);
       expect(res.headers['access-control-allow-methods']).toContain('POST');
+      expect(res.headers['access-control-allow-methods']).toContain('PUT');
       expect(res.headers['access-control-allow-headers']).toMatch(
         /authorization/i,
       );
