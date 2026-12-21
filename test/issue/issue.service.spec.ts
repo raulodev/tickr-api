@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IssueService } from '../../src/issue/issue.service.js';
+import { ProjectAccessService } from '../../src/project/project-access.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { TENANT_DB } from '../../src/prisma/tenant-db.provider.js';
 import { Prisma, Role } from '../../src/generated/prisma/client.js';
@@ -70,6 +71,10 @@ describe('IssueService', () => {
     $transaction: vi.fn(),
   };
   const prisma = { membership: { findUnique: vi.fn() } };
+  const access = {
+    accessibleProjectIds: vi.fn(),
+    assertProjectAccess: vi.fn(),
+  };
 
   const user = { sub: 'user-1', tenantId: 'tenant-1', role: Role.MEMBER };
   const userSelect = { id: true, name: true, email: true };
@@ -133,6 +138,7 @@ describe('IssueService', () => {
 
   beforeEach(async () => {
     vi.resetAllMocks();
+    access.accessibleProjectIds.mockResolvedValue(null);
     db.$transaction.mockImplementation((cb) => cb(tx));
 
     const module = await Test.createTestingModule({
@@ -140,6 +146,7 @@ describe('IssueService', () => {
         IssueService,
         { provide: TENANT_DB, useValue: db },
         { provide: PrismaService, useValue: prisma },
+        { provide: ProjectAccessService, useValue: access },
       ],
     }).compile();
 
@@ -151,7 +158,7 @@ describe('IssueService', () => {
       db.issue.findMany.mockResolvedValue([listRow]);
       db.issue.count.mockResolvedValue(7);
 
-      const result = await service.list({
+      const result = await service.list(user, {
         page: 2,
         limit: 5,
         projectId: 'project-1',
@@ -188,7 +195,7 @@ describe('IssueService', () => {
       db.issue.findMany.mockResolvedValue([]);
       db.issue.count.mockResolvedValue(0);
 
-      await service.list({ page: 1, limit: 20 } as never);
+      await service.list(user, { page: 1, limit: 20 } as never);
 
       expect(db.issue.findMany.mock.calls[0][0].where).toEqual({});
       expect(db.issue.findMany).toHaveBeenCalledWith(
@@ -200,7 +207,7 @@ describe('IssueService', () => {
       db.issue.findMany.mockResolvedValue([]);
       db.issue.count.mockResolvedValue(0);
 
-      await service.list({
+      await service.list(user, {
         page: 1,
         limit: 20,
         projectId: 'project-1',
@@ -229,7 +236,7 @@ describe('IssueService', () => {
     it('returns the issue with its key', async () => {
       db.issue.findUnique.mockResolvedValue(issueRow);
 
-      await expect(service.findOne('issue-1')).resolves.toEqual(response);
+      await expect(service.findOne(user, 'issue-1')).resolves.toEqual(response);
       expect(db.issue.findUnique).toHaveBeenCalledWith({
         where: { id: 'issue-1' },
         include,
@@ -239,10 +246,10 @@ describe('IssueService', () => {
     it('throws NotFoundException when it does not exist', async () => {
       db.issue.findUnique.mockResolvedValue(null);
 
-      await expect(service.findOne('no-existe')).rejects.toThrow(
+      await expect(service.findOne(user, 'no-existe')).rejects.toThrow(
         NotFoundException,
       );
-      await expect(service.findOne('no-existe')).rejects.toThrow(
+      await expect(service.findOne(user, 'no-existe')).rejects.toThrow(
         'issue.NOT_FOUND',
       );
     });
@@ -555,7 +562,7 @@ describe('IssueService', () => {
       db.issue.findUnique.mockResolvedValue(issueRow);
       db.issue.delete.mockResolvedValue(issueRow);
 
-      await expect(service.remove('issue-1')).resolves.toBeUndefined();
+      await expect(service.remove(user, 'issue-1')).resolves.toBeUndefined();
       expect(db.issue.delete).toHaveBeenCalledWith({
         where: { id: 'issue-1' },
       });
@@ -564,7 +571,7 @@ describe('IssueService', () => {
     it('throws NotFoundException and does not delete when it does not exist', async () => {
       db.issue.findUnique.mockResolvedValue(null);
 
-      await expect(service.remove('no-existe')).rejects.toThrow(
+      await expect(service.remove(user, 'no-existe')).rejects.toThrow(
         NotFoundException,
       );
       expect(db.issue.delete).not.toHaveBeenCalled();
@@ -585,7 +592,7 @@ describe('IssueService', () => {
       db.issueEvent.findMany.mockResolvedValue([event]);
       db.issueEvent.count.mockResolvedValue(9);
 
-      const result = await service.history('issue-1', { page: 2, limit: 5 });
+      const result = await service.history(user, 'issue-1', { page: 2, limit: 5 });
 
       expect(db.issueEvent.findMany).toHaveBeenCalledWith({
         where: { issueId: 'issue-1' },
@@ -607,7 +614,7 @@ describe('IssueService', () => {
       db.issue.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.history('no-existe', { page: 1, limit: 20 }),
+        service.history(user, 'no-existe', { page: 1, limit: 20 }),
       ).rejects.toThrow(NotFoundException);
       expect(db.issueEvent.findMany).not.toHaveBeenCalled();
     });

@@ -12,6 +12,7 @@ import {
 import { PaginationQueryDto } from '../common/pagination-query.dto.js';
 import { t } from '../i18n/t.js';
 import { CommentBodyDto } from './dto/comment-body.dto.js';
+import { ProjectAccessService } from '../project/project-access.service.js';
 
 const include = {
   author: { select: { id: true, name: true, email: true } },
@@ -19,10 +20,17 @@ const include = {
 
 @Injectable()
 export class CommentService {
-  constructor(@InjectTenantDb() private db: ScopedPrismaClient) {}
+  constructor(
+    @InjectTenantDb() private db: ScopedPrismaClient,
+    private access: ProjectAccessService,
+  ) {}
 
-  async list(issueId: string, { page, limit }: PaginationQueryDto) {
-    await this.assertIssue(issueId);
+  async list(
+    user: AuthUser,
+    issueId: string,
+    { page, limit }: PaginationQueryDto,
+  ) {
+    await this.assertIssue(user, issueId);
     const where = { issueId };
 
     const [data, total] = await Promise.all([
@@ -39,7 +47,7 @@ export class CommentService {
   }
 
   async create(user: AuthUser, issueId: string, dto: CommentBodyDto) {
-    await this.assertIssue(issueId);
+    await this.assertIssue(user, issueId);
     try {
       return await this.db.comment.create({
         data: {
@@ -63,7 +71,7 @@ export class CommentService {
   }
 
   async update(user: AuthUser, id: string, dto: CommentBodyDto) {
-    const comment = await this.getOrFail(id);
+    const comment = await this.getOrFail(user, id);
     if (comment.authorId !== user.sub) {
       throw new ForbiddenException(t('comment.EDIT_NOT_ALLOWED'));
     }
@@ -75,27 +83,30 @@ export class CommentService {
   }
 
   async remove(user: AuthUser, id: string) {
-    const comment = await this.getOrFail(id);
+    const comment = await this.getOrFail(user, id);
     if (comment.authorId !== user.sub && user.role !== Role.ADMIN) {
       throw new ForbiddenException(t('comment.DELETE_NOT_ALLOWED'));
     }
     await this.db.comment.delete({ where: { id } });
   }
 
-  private async getOrFail(id: string) {
+  private async getOrFail(user: AuthUser, id: string) {
     const comment = await this.db.comment.findUnique({
       where: { id },
-      include,
+      include: { ...include, issue: { select: { projectId: true } } },
     });
     if (!comment) throw new NotFoundException(t('comment.NOT_FOUND'));
-    return comment;
+    await this.access.assertProjectAccess(user, comment.issue.projectId);
+    const { issue: _issue, ...rest } = comment;
+    return rest;
   }
 
-  private async assertIssue(issueId: string) {
+  private async assertIssue(user: AuthUser, issueId: string) {
     const issue = await this.db.issue.findUnique({
       where: { id: issueId },
-      select: { id: true },
+      select: { id: true, projectId: true },
     });
     if (!issue) throw new NotFoundException(t('issue.NOT_FOUND'));
+    await this.access.assertProjectAccess(user, issue.projectId);
   }
 }

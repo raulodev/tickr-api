@@ -82,18 +82,18 @@ describe('IssueController', () => {
       };
       issues.list.mockResolvedValue(response);
 
-      const result = await controller.list(query);
+      const result = await controller.list(user, query);
 
-      expect(issues.list).toHaveBeenCalledWith(query);
+      expect(issues.list).toHaveBeenCalledWith(user, query);
       expect(result).toEqual(response);
     });
 
     it('findOne passes the id', async () => {
       issues.findOne.mockResolvedValue(issue);
 
-      const result = await controller.findOne('issue-1');
+      const result = await controller.findOne(user, 'issue-1');
 
-      expect(issues.findOne).toHaveBeenCalledWith('issue-1');
+      expect(issues.findOne).toHaveBeenCalledWith(user, 'issue-1');
       expect(result).toEqual(issue);
     });
 
@@ -120,15 +120,15 @@ describe('IssueController', () => {
     it('remove passes the id and returns no content', async () => {
       issues.remove.mockResolvedValue(undefined);
 
-      await expect(controller.remove('issue-1')).resolves.toBeUndefined();
-      expect(issues.remove).toHaveBeenCalledWith('issue-1');
+      await expect(controller.remove(user, 'issue-1')).resolves.toBeUndefined();
+      expect(issues.remove).toHaveBeenCalledWith(user, 'issue-1');
     });
 
     it('propagates service errors without transforming them', async () => {
       const error = new Error('fallo');
       issues.findOne.mockRejectedValue(error);
 
-      await expect(controller.findOne('issue-1')).rejects.toBe(error);
+      await expect(controller.findOne(user, 'issue-1')).rejects.toBe(error);
     });
   });
 
@@ -151,12 +151,12 @@ describe('IssueController', () => {
       const response = { data: [], meta: { total: 0, page: 1, limit: 20 } };
       issues.history.mockResolvedValue(response);
 
-      const result = await controller.history('issue-1', {
+      const result = await controller.history(user, 'issue-1', {
         page: 1,
         limit: 20,
       });
 
-      expect(issues.history).toHaveBeenCalledWith('issue-1', {
+      expect(issues.history).toHaveBeenCalledWith(user, 'issue-1', {
         page: 1,
         limit: 20,
       });

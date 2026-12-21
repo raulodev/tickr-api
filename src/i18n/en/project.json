@@ -1,4 +1,5 @@
 {
   "NOT_FOUND": "Project not found",
-  "KEY_ALREADY_EXISTS": "A project with this key already exists in the organization"
+  "KEY_ALREADY_EXISTS": "A project with this key already exists in the organization",
+  "ADMIN_ALWAYS_HAS_ACCESS": "Administrators have access to every project of the organization"
 }

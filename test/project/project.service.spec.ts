@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProjectAccessService } from '../../src/project/project-access.service.js';
 import { ProjectService } from '../../src/project/project.service.js';
 import { TENANT_DB } from '../../src/prisma/tenant-db.provider.js';
 import { Prisma } from '../../src/generated/prisma/client.js';
@@ -38,6 +39,12 @@ describe('ProjectService', () => {
     },
   };
 
+  const user = { sub: 'user-1', tenantId: 'tenant-1', role: 'MEMBER' } as never;
+  const access = {
+    accessibleProjectIds: vi.fn(),
+    assertProjectAccess: vi.fn(),
+  };
+
   const project = {
     id: 'project-1',
     tenantId: 'tenant-1',
@@ -54,9 +61,14 @@ describe('ProjectService', () => {
 
   beforeEach(async () => {
     vi.resetAllMocks();
+    access.accessibleProjectIds.mockResolvedValue(null);
 
     const module = await Test.createTestingModule({
-      providers: [ProjectService, { provide: TENANT_DB, useValue: db }],
+      providers: [
+        ProjectService,
+        { provide: TENANT_DB, useValue: db },
+        { provide: ProjectAccessService, useValue: access },
+      ],
     }).compile();
 
     service = module.get(ProjectService);
@@ -67,13 +79,15 @@ describe('ProjectService', () => {
       db.project.findMany.mockResolvedValue([project]);
       db.project.count.mockResolvedValue(25);
 
-      const result = await service.list({ page: 3, limit: 10 });
+      const result = await service.list(user, { page: 3, limit: 10 });
 
       expect(db.project.findMany).toHaveBeenCalledWith({
+        where: {},
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: 20,
         take: 10,
       });
+      expect(db.project.count).toHaveBeenCalledWith({ where: {} });
       expect(result).toEqual({
         data: [project],
         meta: { total: 25, page: 3, limit: 10 },
@@ -84,7 +98,7 @@ describe('ProjectService', () => {
       db.project.findMany.mockResolvedValue([]);
       db.project.count.mockResolvedValue(0);
 
-      const result = await service.list({ page: 1, limit: 20 });
+      const result = await service.list(user, { page: 1, limit: 20 });
 
       expect(db.project.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ skip: 0, take: 20 }),
@@ -100,7 +114,7 @@ describe('ProjectService', () => {
     it('returns the project', async () => {
       db.project.findUnique.mockResolvedValue(project);
 
-      await expect(service.findOne('project-1')).resolves.toEqual(project);
+      await expect(service.findOne(user, 'project-1')).resolves.toEqual(project);
       expect(db.project.findUnique).toHaveBeenCalledWith({
         where: { id: 'project-1' },
       });
@@ -109,11 +123,11 @@ describe('ProjectService', () => {
     it('throws NotFoundException when it does not exist', async () => {
       db.project.findUnique.mockResolvedValue(null);
 
-      await expect(service.findOne('no-existe')).rejects.toThrow(
+      await expect(service.findOne(user, 'no-existe')).rejects.toThrow(
         NotFoundException,
       );
       // Outside a real request, the translation returns the key
-      await expect(service.findOne('no-existe')).rejects.toThrow(
+      await expect(service.findOne(user, 'no-existe')).rejects.toThrow(
         'project.NOT_FOUND',
       );
     });

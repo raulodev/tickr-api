@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -37,6 +38,10 @@ import {
 import { AddMemberDto } from './dto/add-member.dto.js';
 import { ChangeRoleDto } from './dto/change-role.dto.js';
 import { TenantMemberResponseDto } from './dto/tenant-member-response.dto.js';
+import {
+  MemberProjectsResponseDto,
+  UpdateMemberProjectsDto,
+} from '../project/dto/member-projects.dto.js';
 
 @ApiTags('tenants')
 @ApiBearerAuth()
@@ -93,6 +98,35 @@ export class TenantController {
     @Param('userId', ParseUUIDPipe) userId: string,
   ) {
     return this.tenants.removeMember(user.tenantId, userId, user.sub);
+  }
+
+  @Get('current/members/:userId/projects')
+  @Roles(Role.ADMIN)
+  @ApiOkResponse({ type: MemberProjectsResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  getMemberProjects(
+    @CurrentUser() user: AuthUser,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return this.tenants.getMemberProjects(user.tenantId, userId);
+  }
+
+  @Put('current/members/:userId/projects')
+  @Roles(Role.ADMIN)
+  @ApiOkResponse({ type: MemberProjectsResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  setMemberProjects(
+    @CurrentUser() user: AuthUser,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() dto: UpdateMemberProjectsDto,
+  ) {
+    return this.tenants.setMemberProjects(user.tenantId, userId, dto);
   }
 
   @Patch('current/members/:userId')

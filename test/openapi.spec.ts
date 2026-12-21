@@ -15,6 +15,8 @@ import { MetricsController } from '../src/metrics/metrics.controller.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
 import { ProjectController } from '../src/project/project.controller.js';
 import { ProjectService } from '../src/project/project.service.js';
+import { SubtaskController } from '../src/subtask/subtask.controller.js';
+import { SubtaskService } from '../src/subtask/subtask.service.js';
 import { RolesGuard } from '../src/auth/roles.guard.js';
 import { TenantController } from '../src/tenant/tenant.controller.js';
 import { TenantService } from '../src/tenant/tenant.service.js';
@@ -32,6 +34,7 @@ describe('OpenAPI', () => {
         IssueController,
         MetricsController,
         ProjectController,
+        SubtaskController,
         TenantController,
       ],
       providers: [
@@ -41,6 +44,7 @@ describe('OpenAPI', () => {
         { provide: IssueService, useValue: {} },
         { provide: MetricsService, useValue: {} },
         { provide: ProjectService, useValue: {} },
+        { provide: SubtaskService, useValue: {} },
         { provide: TenantService, useValue: {} },
       ],
     })
@@ -119,6 +123,10 @@ describe('OpenAPI', () => {
       ['/api/issues/{issueId}/comments', 'post', '201'],
       ['/api/comments/{id}', 'patch', '200'],
       ['/api/comments/{id}', 'delete', '204'],
+      ['/api/issues/{issueId}/subtasks', 'get', '200'],
+      ['/api/issues/{issueId}/subtasks', 'post', '201'],
+      ['/api/subtasks/{id}', 'patch', '200'],
+      ['/api/subtasks/{id}', 'delete', '204'],
       ['/api/projects', 'get', '200'],
       ['/api/projects', 'post', '201'],
       ['/api/projects/{id}', 'get', '200'],
@@ -129,6 +137,8 @@ describe('OpenAPI', () => {
       ['/api/tenants/current/members', 'post', '201'],
       ['/api/tenants/current/members/{userId}', 'delete', '204'],
       ['/api/tenants/current/members/{userId}', 'patch', '200'],
+      ['/api/tenants/current/members/{userId}/projects', 'get', '200'],
+      ['/api/tenants/current/members/{userId}/projects', 'put', '200'],
     ] as const;
 
     for (const [path, method, statusCode] of endpoints) {
@@ -171,6 +181,18 @@ describe('OpenAPI', () => {
     expect(
       responseSchema(document, '/api/issues/{issueId}/comments', 'post', '201'),
     ).toEqual({ $ref: '#/components/schemas/CommentResponseDto' });
+    expect(
+      responseSchema(document, '/api/issues/{issueId}/subtasks', 'get', '200'),
+    ).toEqual({
+      type: 'array',
+      items: { $ref: '#/components/schemas/SubtaskResponseDto' },
+    });
+    expect(
+      responseSchema(document, '/api/issues/{issueId}/subtasks', 'post', '201'),
+    ).toEqual({ $ref: '#/components/schemas/SubtaskResponseDto' });
+    expect(responseSchema(document, '/api/subtasks/{id}', 'patch', '200')).toEqual(
+      { $ref: '#/components/schemas/SubtaskResponseDto' },
+    );
     expect(responseSchema(document, '/api/projects', 'get', '200')).toEqual({
       $ref: '#/components/schemas/ProjectListResponseDto',
     });
@@ -195,6 +217,22 @@ describe('OpenAPI', () => {
     expect(
       responseSchema(document, '/api/tenants/current/members', 'post', '201'),
     ).toEqual({ $ref: '#/components/schemas/TenantMemberResponseDto' });
+    expect(
+      responseSchema(
+        document,
+        '/api/tenants/current/members/{userId}/projects',
+        'get',
+        '200',
+      ),
+    ).toEqual({ $ref: '#/components/schemas/MemberProjectsResponseDto' });
+    expect(
+      responseSchema(
+        document,
+        '/api/tenants/current/members/{userId}/projects',
+        'put',
+        '200',
+      ),
+    ).toEqual({ $ref: '#/components/schemas/MemberProjectsResponseDto' });
   });
 
   it('includes inherited fields and nested relations in the schemas', () => {
@@ -237,10 +275,10 @@ function getOpenApiDocument(app: INestApplication) {
   return SwaggerModule.createDocument(app, new DocumentBuilder().build());
 }
 
-function responseSchema(
-  document: ReturnType<typeof getOpenApiDocument>,
-  path: string,
-  method: 'get' | 'post' | 'patch' | 'delete',
+  function responseSchema(
+    document: ReturnType<typeof getOpenApiDocument>,
+    path: string,
+    method: 'get' | 'post' | 'patch' | 'delete' | 'put',
   statusCode: string,
 ) {
   return document.paths?.[path]?.[method]?.responses?.[statusCode]?.content?.[

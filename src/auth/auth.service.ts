@@ -225,6 +225,7 @@ export class AuthService {
         where: { assigneeId: userId },
         data: { assigneeId: null },
       });
+      await tx.projectMember.deleteMany({ where: { userId } });
       await tx.membership.deleteMany({ where: { userId } });
       await tx.refreshToken.deleteMany({ where: { userId } });
       await tx.authToken.deleteMany({ where: { userId } });

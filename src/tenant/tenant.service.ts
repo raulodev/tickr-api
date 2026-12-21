@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -11,6 +12,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { AddMemberDto } from './dto/add-member.dto.js';
 import { ChangeRoleDto } from './dto/change-role.dto.js';
 import { CreateTenantDto } from './dto/create-tenant.dto.js';
+import {
+  MemberProjectsResponseDto,
+  UpdateMemberProjectsDto,
+} from '../project/dto/member-projects.dto.js';
 
 const memberInclude = {
   user: { select: { id: true, email: true, name: true } },
@@ -129,6 +134,7 @@ export class TenantService {
           data: { assigneeId: null },
         });
       }
+      await tx.projectMember.deleteMany({ where: { tenantId, userId } });
       await tx.membership.delete({ where: { id: target.id } });
     });
   }
@@ -152,12 +158,86 @@ export class TenantService {
         if (admins <= 1) throw new ConflictException(t('tenant.LAST_ADMIN'));
       }
 
+      // An administrator sees every project; assigned projects are only for members.
+      if (dto.role === Role.ADMIN) {
+        await tx.projectMember.deleteMany({ where: { tenantId, userId } });
+      }
+
       const updated = await tx.membership.update({
         where: { id: target.id },
         data: { role: dto.role },
         include: memberInclude,
       });
       return toMember(updated);
+    });
+  }
+
+  async getMemberProjects(
+    tenantId: string,
+    userId: string,
+  ): Promise<MemberProjectsResponseDto> {
+    const membership = await this.prisma.membership.findUnique({
+      where: { userId_tenantId: { userId, tenantId } },
+      select: { role: true },
+    });
+    if (!membership) throw new NotFoundException(t('tenant.MEMBER_NOT_FOUND'));
+
+    // Administrators always have access to every project of the organization.
+    if (membership.role === Role.ADMIN) {
+      const projects = await this.prisma.project.findMany({
+        where: { tenantId },
+        select: { id: true },
+      });
+      return { projectIds: projects.map(({ id }) => id) };
+    }
+
+    const rows = await this.prisma.projectMember.findMany({
+      where: { tenantId, userId },
+      orderBy: { createdAt: 'asc' },
+      select: { projectId: true },
+    });
+    return { projectIds: rows.map(({ projectId }) => projectId) };
+  }
+
+  async setMemberProjects(
+    tenantId: string,
+    userId: string,
+    dto: UpdateMemberProjectsDto,
+  ): Promise<MemberProjectsResponseDto> {
+    const projectIds = [...new Set(dto.projectIds)];
+
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockTenant(tx, tenantId);
+
+      const target = await tx.membership.findUnique({
+        where: { userId_tenantId: { userId, tenantId } },
+        select: { role: true },
+      });
+      if (!target) throw new NotFoundException(t('tenant.MEMBER_NOT_FOUND'));
+      if (target.role === Role.ADMIN) {
+        throw new BadRequestException(t('project.ADMIN_ALWAYS_HAS_ACCESS'));
+      }
+
+      const projects = await tx.project.findMany({
+        where: { tenantId, id: { in: projectIds } },
+        select: { id: true },
+      });
+      if (projects.length !== projectIds.length) {
+        throw new NotFoundException(t('project.NOT_FOUND'));
+      }
+
+      await tx.projectMember.deleteMany({ where: { tenantId, userId } });
+      if (projectIds.length > 0) {
+        await tx.projectMember.createMany({
+          data: projectIds.map((projectId) => ({
+            tenantId,
+            projectId,
+            userId,
+          })),
+        });
+      }
+
+      return { projectIds };
     });
   }
 

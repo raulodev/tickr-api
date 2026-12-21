@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MetricsService } from '../../src/metrics/metrics.service.js';
+import { ProjectAccessService } from '../../src/project/project-access.service.js';
 import { MetricsSummaryQueryDto } from '../../src/metrics/dto/metrics-summary-query.dto.js';
 import { TENANT_DB } from '../../src/prisma/tenant-db.provider.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
@@ -32,6 +33,10 @@ describe('MetricsService', () => {
   };
 
   const prisma = { user: { findMany: vi.fn() } };
+  const access = {
+    accessibleProjectIds: vi.fn(),
+    assertProjectAccess: vi.fn(),
+  };
 
   const emptyData = () => {
     db.issue.groupBy.mockResolvedValue([]);
@@ -49,12 +54,14 @@ describe('MetricsService', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     emptyData();
+    access.accessibleProjectIds.mockResolvedValue(null);
 
     const module = await Test.createTestingModule({
       providers: [
         MetricsService,
         { provide: TENANT_DB, useValue: db },
         { provide: PrismaService, useValue: prisma },
+        { provide: ProjectAccessService, useValue: access },
       ],
     }).compile();
 

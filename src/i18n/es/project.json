@@ -1,4 +1,5 @@
 {
   "NOT_FOUND": "Proyecto no encontrado",
-  "KEY_ALREADY_EXISTS": "Ya existe un proyecto con esta clave en la organización"
+  "KEY_ALREADY_EXISTS": "Ya existe un proyecto con esta clave en la organización",
+  "ADMIN_ALWAYS_HAS_ACCESS": "Los administradores tienen acceso a todos los proyectos de la organización"
 }

@@ -91,6 +91,8 @@ Do not commit `.env` or real database credentials. CORS remains disabled when
 - JWT access tokens, rotating refresh tokens, session logout, organization
   switching, and account anonymization/deletion.
 - Multi-tenant organizations with administrator and member roles.
+- Project-level access: administrators see every project, while members only
+  access the projects assigned to them.
 - Tenant-scoped projects and sequential issue numbers in the form `KEY-N`.
 - Issues with status, priority, labels, reporter, assignee, rich text/HTML
   descriptions, and paginated history.
@@ -102,6 +104,8 @@ Do not commit `.env` or real database credentials. CORS remains disabled when
 - Metrics for issue status, project workload, assignee workload, throughput,
   cycle time, stalled issues, comments, and first response.
 - Issue comments with author-only editing and author or administrator deletion.
+- Issue subtasks with plain-text content, a completed flag, and creation and
+  update timestamps.
 - English and Spanish validation messages selected by `?lang=` or
   `Accept-Language`.
 - Request throttling, security headers, tenant-aware database access, liveness,
@@ -136,6 +140,7 @@ groups:
 | `POST /api/auth/logout-all` | Revoke all sessions for the current user. |
 | `GET/POST /api/tenants` | List or create organizations. |
 | `/api/tenants/current/members` | List, add, remove, or change organization members. |
+| `/api/tenants/current/members/:userId/projects` | Get or replace the projects assigned to a member. |
 | `/api/projects` | List, inspect, create, update, or delete projects. |
 | `/api/issues` | List, inspect, create, update, or delete issues. |
 | `/api/issues/:id/history` | Read paginated issue history. |
@@ -144,14 +149,17 @@ groups:
 | `/api/projects/:projectId/board/issues` | Add, remove, or move board cards. |
 | `/api/issues/:issueId/comments` | List or create issue comments. |
 | `/api/comments/:id` | Update or delete a comment. |
+| `/api/issues/:issueId/subtasks` | List or create issue subtasks. |
+| `/api/subtasks/:id` | Update (content or completion) or delete a subtask. |
 | `GET /api/metrics/summary` | Read organization metrics, optionally filtered by project or assignee. |
 | `GET /api/health/live` | Check process liveness. |
 | `GET /api/health/ready` | Check database readiness. |
 
 Project and board operations are tenant-scoped. Project creation, updates,
-deletion, and organization member administration require the `ADMIN` role.
-Organization members can create and update issues; issue deletion requires
-`ADMIN`.
+deletion, project assignment, and organization member administration require
+the `ADMIN` role. Organization members can create and update issues and only
+access the projects assigned to them; other projects respond not found. Issue
+deletion requires `ADMIN`.
 
 ## Data model
 
@@ -160,8 +168,11 @@ The database is centered around tenants and memberships:
 - `Tenant` represents an organization.
 - `Membership` connects a user to a tenant and stores `ADMIN` or `MEMBER`.
 - `Project` belongs to one tenant and has a tenant-unique key.
+- `ProjectMember` assigns a project to a member. Administrators do not need a
+  row: they can access every project of the organization.
 - `Issue` belongs to one project and has a project-local sequential number.
 - `Comment` belongs to an issue and records its author.
+- `Subtask` belongs to an issue and stores its text and completion state.
 - `IssueEvent` stores creation and field-change history.
 - `AgileBoard`, `Sprint`, and `SprintItem` represent board cards and sprints.
 
@@ -230,6 +241,7 @@ The database host in `DATABASE_URL` must be reachable from inside the container.
 - `src/issue/` - issue CRUD, filtering, history, numbering, and labels.
 - `src/board/` - boards, sprints, backlog, card positions, and WIP.
 - `src/comment/` - issue comments.
+- `src/subtask/` - issue subtasks.
 - `src/metrics/` - tenant project and assignee metrics.
 - `src/health/` - liveness and database readiness endpoints.
 - `src/prisma/` - Prisma setup and tenant-scoped database access.

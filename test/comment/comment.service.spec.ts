@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommentService } from '../../src/comment/comment.service.js';
+import { ProjectAccessService } from '../../src/project/project-access.service.js';
 import { TENANT_DB } from '../../src/prisma/tenant-db.provider.js';
 import { Prisma, Role } from '../../src/generated/prisma/client.js';
 
@@ -39,6 +40,11 @@ describe('CommentService', () => {
     issue: { findUnique: vi.fn() },
   };
 
+  const access = {
+    accessibleProjectIds: vi.fn(),
+    assertProjectAccess: vi.fn(),
+  };
+
   const author = { sub: 'user-1', tenantId: 'tenant-1', role: Role.MEMBER };
   const admin = { sub: 'admin-1', tenantId: 'tenant-1', role: Role.ADMIN };
   const stranger = { sub: 'user-2', tenantId: 'tenant-1', role: Role.MEMBER };
@@ -55,6 +61,11 @@ describe('CommentService', () => {
     author: { id: 'user-1', name: 'Ana', email: 'ana@test.com' },
   };
 
+  const commentWithIssue = {
+    ...commentRow,
+    issue: { projectId: 'project-1' },
+  };
+
   const prismaError = (code: string) =>
     new Prisma.PrismaClientKnownRequestError('error', {
       code,
@@ -65,7 +76,11 @@ describe('CommentService', () => {
     vi.resetAllMocks();
 
     const module = await Test.createTestingModule({
-      providers: [CommentService, { provide: TENANT_DB, useValue: db }],
+      providers: [
+        CommentService,
+        { provide: TENANT_DB, useValue: db },
+        { provide: ProjectAccessService, useValue: access },
+      ],
     }).compile();
 
     service = module.get(CommentService);
@@ -73,11 +88,14 @@ describe('CommentService', () => {
 
   describe('list', () => {
     it('returns the page newest first with its metadata', async () => {
-      db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
+      db.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        projectId: 'project-1',
+      });
       db.comment.findMany.mockResolvedValue([commentRow]);
       db.comment.count.mockResolvedValue(25);
 
-      const result = await service.list('issue-1', { page: 2, limit: 10 });
+      const result = await service.list(author, 'issue-1', { page: 2, limit: 10 });
 
       expect(db.comment.findMany).toHaveBeenCalledWith({
         where: { issueId: 'issue-1' },
@@ -96,15 +114,18 @@ describe('CommentService', () => {
     });
 
     it('checks that the issue exists first', async () => {
-      db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
+      db.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        projectId: 'project-1',
+      });
       db.comment.findMany.mockResolvedValue([]);
       db.comment.count.mockResolvedValue(0);
 
-      await service.list('issue-1', { page: 1, limit: 20 });
+      await service.list(author, 'issue-1', { page: 1, limit: 20 });
 
       expect(db.issue.findUnique).toHaveBeenCalledWith({
         where: { id: 'issue-1' },
-        select: { id: true },
+        select: { id: true, projectId: true },
       });
     });
 
@@ -112,10 +133,10 @@ describe('CommentService', () => {
       db.issue.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.list('no-existe', { page: 1, limit: 20 }),
+        service.list(author, 'no-existe', { page: 1, limit: 20 }),
       ).rejects.toThrow(NotFoundException);
       await expect(
-        service.list('no-existe', { page: 1, limit: 20 }),
+        service.list(author, 'no-existe', { page: 1, limit: 20 }),
       ).rejects.toThrow('issue.NOT_FOUND');
       expect(db.comment.findMany).not.toHaveBeenCalled();
       expect(db.comment.count).not.toHaveBeenCalled();
@@ -126,7 +147,10 @@ describe('CommentService', () => {
     const dto = { body: 'Hola' };
 
     it('creates the comment with the author and organization of the authenticated user', async () => {
-      db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
+      db.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        projectId: 'project-1',
+      });
       db.comment.create.mockResolvedValue(commentRow);
 
       const result = await service.create(author, 'issue-1', dto);
@@ -144,7 +168,10 @@ describe('CommentService', () => {
     });
 
     it('uses sub as the author and tenantId as the organization, not the other way around', async () => {
-      db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
+      db.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        projectId: 'project-1',
+      });
       db.comment.create.mockResolvedValue(commentRow);
 
       await service.create(
@@ -160,7 +187,10 @@ describe('CommentService', () => {
     });
 
     it('checks the issue before writing', async () => {
-      db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
+      db.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        projectId: 'project-1',
+      });
       db.comment.create.mockResolvedValue(commentRow);
 
       await service.create(author, 'issue-1', dto);
@@ -180,7 +210,10 @@ describe('CommentService', () => {
     });
 
     it('converts P2003 (the issue disappeared during the write) into 404', async () => {
-      db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
+      db.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        projectId: 'project-1',
+      });
       db.comment.create.mockRejectedValue(prismaError('P2003'));
 
       await expect(service.create(author, 'issue-1', dto)).rejects.toThrow(
@@ -193,7 +226,10 @@ describe('CommentService', () => {
 
     it('rethrows the other errors without converting them', async () => {
       const error = prismaError('P2002');
-      db.issue.findUnique.mockResolvedValue({ id: 'issue-1' });
+      db.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        projectId: 'project-1',
+      });
       db.comment.create.mockRejectedValue(error);
 
       await expect(service.create(author, 'issue-1', dto)).rejects.toBe(error);
@@ -202,7 +238,7 @@ describe('CommentService', () => {
 
   describe('update', () => {
     it('the author edits the text of their comment', async () => {
-      db.comment.findUnique.mockResolvedValue(commentRow);
+      db.comment.findUnique.mockResolvedValue(commentWithIssue);
       db.comment.update.mockResolvedValue({ ...commentRow, body: 'Editado' });
 
       const result = await service.update(author, 'comment-1', {
@@ -218,7 +254,7 @@ describe('CommentService', () => {
     });
 
     it('writes only the text, even when other fields arrive', async () => {
-      db.comment.findUnique.mockResolvedValue(commentRow);
+      db.comment.findUnique.mockResolvedValue(commentWithIssue);
       db.comment.update.mockResolvedValue(commentRow);
 
       await service.update(author, 'comment-1', {
@@ -234,7 +270,7 @@ describe('CommentService', () => {
     });
 
     it('throws ForbiddenException when another member edits it, and writes nothing', async () => {
-      db.comment.findUnique.mockResolvedValue(commentRow);
+      db.comment.findUnique.mockResolvedValue(commentWithIssue);
 
       await expect(
         service.update(stranger, 'comment-1', { body: 'hack' }),
@@ -246,7 +282,7 @@ describe('CommentService', () => {
     });
 
     it('not even an admin can edit the comment of another user', async () => {
-      db.comment.findUnique.mockResolvedValue(commentRow);
+      db.comment.findUnique.mockResolvedValue(commentWithIssue);
 
       await expect(
         service.update(admin, 'comment-1', { body: 'hack' }),
@@ -269,7 +305,7 @@ describe('CommentService', () => {
 
   describe('remove', () => {
     it('the author deletes their comment', async () => {
-      db.comment.findUnique.mockResolvedValue(commentRow);
+      db.comment.findUnique.mockResolvedValue(commentWithIssue);
       db.comment.delete.mockResolvedValue(commentRow);
 
       await expect(
@@ -281,7 +317,7 @@ describe('CommentService', () => {
     });
 
     it('an admin can delete the comment of another user (moderation)', async () => {
-      db.comment.findUnique.mockResolvedValue(commentRow);
+      db.comment.findUnique.mockResolvedValue(commentWithIssue);
       db.comment.delete.mockResolvedValue(commentRow);
 
       await expect(service.remove(admin, 'comment-1')).resolves.toBeUndefined();
@@ -291,7 +327,7 @@ describe('CommentService', () => {
     });
 
     it('throws ForbiddenException when another member tries to delete it, and deletes nothing', async () => {
-      db.comment.findUnique.mockResolvedValue(commentRow);
+      db.comment.findUnique.mockResolvedValue(commentWithIssue);
 
       await expect(service.remove(stranger, 'comment-1')).rejects.toThrow(
         ForbiddenException,
