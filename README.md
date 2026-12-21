@@ -91,6 +91,8 @@ Do not commit `.env` or real database credentials. CORS remains disabled when
 - JWT access tokens, rotating refresh tokens, session logout, organization
   switching, and account anonymization/deletion.
 - Multi-tenant organizations with administrator and member roles.
+- Project-level access: administrators see every project, while members only
+  access the projects assigned to them.
 - Tenant-scoped projects and sequential issue numbers in the form `KEY-N`.
 - Issues with status, priority, labels, reporter, assignee, rich text/HTML
   descriptions, and paginated history.
@@ -138,6 +140,7 @@ groups:
 | `POST /api/auth/logout-all` | Revoke all sessions for the current user. |
 | `GET/POST /api/tenants` | List or create organizations. |
 | `/api/tenants/current/members` | List, add, remove, or change organization members. |
+| `/api/tenants/current/members/:userId/projects` | Get or replace the projects assigned to a member. |
 | `/api/projects` | List, inspect, create, update, or delete projects. |
 | `/api/issues` | List, inspect, create, update, or delete issues. |
 | `/api/issues/:id/history` | Read paginated issue history. |
@@ -153,9 +156,10 @@ groups:
 | `GET /api/health/ready` | Check database readiness. |
 
 Project and board operations are tenant-scoped. Project creation, updates,
-deletion, and organization member administration require the `ADMIN` role.
-Organization members can create and update issues; issue deletion requires
-`ADMIN`.
+deletion, project assignment, and organization member administration require
+the `ADMIN` role. Organization members can create and update issues and only
+access the projects assigned to them; other projects respond not found. Issue
+deletion requires `ADMIN`.
 
 ## Data model
 
@@ -164,6 +168,8 @@ The database is centered around tenants and memberships:
 - `Tenant` represents an organization.
 - `Membership` connects a user to a tenant and stores `ADMIN` or `MEMBER`.
 - `Project` belongs to one tenant and has a tenant-unique key.
+- `ProjectMember` assigns a project to a member. Administrators do not need a
+  row: they can access every project of the organization.
 - `Issue` belongs to one project and has a project-local sequential number.
 - `Comment` belongs to an issue and records its author.
 - `Subtask` belongs to an issue and stores its text and completion state.

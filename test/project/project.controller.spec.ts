@@ -57,18 +57,18 @@ describe('ProjectController', () => {
       };
       projects.list.mockResolvedValue(response);
 
-      const result = await controller.list({ page: 2, limit: 10 });
+      const result = await controller.list(user, { page: 2, limit: 10 });
 
-      expect(projects.list).toHaveBeenCalledWith({ page: 2, limit: 10 });
+      expect(projects.list).toHaveBeenCalledWith(user, { page: 2, limit: 10 });
       expect(result).toEqual(response);
     });
 
     it('findOne passes the id and returns the project', async () => {
       projects.findOne.mockResolvedValue(project);
 
-      const result = await controller.findOne('project-1');
+      const result = await controller.findOne(user, 'project-1');
 
-      expect(projects.findOne).toHaveBeenCalledWith('project-1');
+      expect(projects.findOne).toHaveBeenCalledWith(user, 'project-1');
       expect(result).toEqual(project);
     });
 
@@ -103,7 +103,7 @@ describe('ProjectController', () => {
       const error = new Error('fallo');
       projects.findOne.mockRejectedValue(error);
 
-      await expect(controller.findOne('project-1')).rejects.toBe(error);
+      await expect(controller.findOne(user, 'project-1')).rejects.toBe(error);
     });
   });
 

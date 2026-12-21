@@ -137,6 +137,8 @@ describe('OpenAPI', () => {
       ['/api/tenants/current/members', 'post', '201'],
       ['/api/tenants/current/members/{userId}', 'delete', '204'],
       ['/api/tenants/current/members/{userId}', 'patch', '200'],
+      ['/api/tenants/current/members/{userId}/projects', 'get', '200'],
+      ['/api/tenants/current/members/{userId}/projects', 'put', '200'],
     ] as const;
 
     for (const [path, method, statusCode] of endpoints) {
@@ -215,6 +217,22 @@ describe('OpenAPI', () => {
     expect(
       responseSchema(document, '/api/tenants/current/members', 'post', '201'),
     ).toEqual({ $ref: '#/components/schemas/TenantMemberResponseDto' });
+    expect(
+      responseSchema(
+        document,
+        '/api/tenants/current/members/{userId}/projects',
+        'get',
+        '200',
+      ),
+    ).toEqual({ $ref: '#/components/schemas/MemberProjectsResponseDto' });
+    expect(
+      responseSchema(
+        document,
+        '/api/tenants/current/members/{userId}/projects',
+        'put',
+        '200',
+      ),
+    ).toEqual({ $ref: '#/components/schemas/MemberProjectsResponseDto' });
   });
 
   it('includes inherited fields and nested relations in the schemas', () => {
@@ -257,10 +275,10 @@ function getOpenApiDocument(app: INestApplication) {
   return SwaggerModule.createDocument(app, new DocumentBuilder().build());
 }
 
-function responseSchema(
-  document: ReturnType<typeof getOpenApiDocument>,
-  path: string,
-  method: 'get' | 'post' | 'patch' | 'delete',
+  function responseSchema(
+    document: ReturnType<typeof getOpenApiDocument>,
+    path: string,
+    method: 'get' | 'post' | 'patch' | 'delete' | 'put',
   statusCode: string,
 ) {
   return document.paths?.[path]?.[method]?.responses?.[statusCode]?.content?.[

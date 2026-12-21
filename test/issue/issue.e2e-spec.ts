@@ -82,6 +82,13 @@ describe('Issues (e2e)', () => {
     const projectB = (await createProject(adminB, 'Other', 'OTR').expect(201))
       .body.id as string;
 
+    // Ana can only access projects assigned to her.
+    await api()
+      .put(`/api/tenants/current/members/${anaId}/projects`)
+      .set(bearer(adminA))
+      .send({ projectIds: [projectA] })
+      .expect(200);
+
     return {
       adminA,
       adminB,

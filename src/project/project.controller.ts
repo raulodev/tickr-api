@@ -47,8 +47,8 @@ export class ProjectController {
   @ApiOkResponse({ type: ProjectListResponseDto })
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
-  list(@Query() query: PaginationQueryDto) {
-    return this.projects.list(query);
+  list(@CurrentUser() user: AuthUser, @Query() query: PaginationQueryDto) {
+    return this.projects.list(user, query);
   }
 
   @Get(':id')
@@ -56,8 +56,11 @@ export class ProjectController {
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.projects.findOne(id);
+  findOne(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.projects.findOne(user, id);
   }
 
   @Post()

@@ -18,6 +18,8 @@ describe('TenantController', () => {
     listMembers: vi.fn(),
     addMember: vi.fn(),
     removeMember: vi.fn(),
+    getMemberProjects: vi.fn(),
+    setMemberProjects: vi.fn(),
   };
 
   const user: AuthUser = {
@@ -89,6 +91,32 @@ describe('TenantController', () => {
       user.tenantId,
       'user-2',
       'user-1',
+    );
+  });
+
+  it('gets the projects assigned to a member', async () => {
+    tenants.getMemberProjects.mockResolvedValue({ projectIds: ['project-1'] });
+
+    await expect(
+      controller.getMemberProjects(user, 'user-2'),
+    ).resolves.toEqual({ projectIds: ['project-1'] });
+    expect(tenants.getMemberProjects).toHaveBeenCalledWith(
+      user.tenantId,
+      'user-2',
+    );
+  });
+
+  it('sets the projects assigned to a member', async () => {
+    const dto = { projectIds: ['project-1'] };
+    tenants.setMemberProjects.mockResolvedValue(dto);
+
+    await expect(
+      controller.setMemberProjects(user, 'user-2', dto),
+    ).resolves.toEqual(dto);
+    expect(tenants.setMemberProjects).toHaveBeenCalledWith(
+      user.tenantId,
+      'user-2',
+      dto,
     );
   });
 });

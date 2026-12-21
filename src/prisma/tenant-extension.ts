@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client.js';
 /** Models with a tenantId column. When you create a new model with a tenant, add it here. */
 const TENANT_MODELS: ReadonlySet<string> = new Set<Prisma.ModelName>([
   'Project',
+  'ProjectMember',
   'Issue',
   'Comment',
   'Subtask',

@@ -8,6 +8,7 @@ import {
   type ScopedPrismaClient,
 } from '../prisma/tenant-db.provider.js';
 import { MetricsSummaryQueryDto } from './dto/metrics-summary-query.dto.js';
+import { ProjectAccessService } from '../project/project-access.service.js';
 import {
   MetricsAssigneeWorkloadDto,
   MetricsProjectWorkloadDto,
@@ -33,6 +34,7 @@ export class MetricsService {
   constructor(
     @InjectTenantDb() private db: ScopedPrismaClient,
     private prisma: PrismaService, // User has no tenant scoping: query it by ids already filtered
+    private access: ProjectAccessService,
   ) {}
 
   async summary(
@@ -43,10 +45,16 @@ export class MetricsService {
     const from = new Date(now.getTime() - query.days * DAY);
     const stalledCutoff = new Date(now.getTime() - query.stalledDays * DAY);
 
-    if (query.projectId) await this.assertProject(query.projectId);
+    if (query.projectId) await this.assertProject(user, query.projectId);
 
+    const allowed = await this.access.accessibleProjectIds(user);
+    const projectScope: Prisma.IssueWhereInput = query.projectId
+      ? { projectId: query.projectId }
+      : allowed === null
+        ? {}
+        : { projectId: { in: allowed } };
     const scope: Prisma.IssueWhereInput = {
-      ...(query.projectId ? { projectId: query.projectId } : {}),
+      ...projectScope,
       ...(query.assigneeId ? { assigneeId: query.assigneeId } : {}),
     };
     const openWhere: Prisma.IssueWhereInput = {
@@ -344,11 +352,12 @@ export class MetricsService {
     };
   }
 
-  private async assertProject(projectId: string) {
+  private async assertProject(user: AuthUser, projectId: string) {
     const project = await this.db.project.findUnique({
       where: { id: projectId },
       select: { id: true },
     });
     if (!project) throw new NotFoundException(t('project.NOT_FOUND'));
+    await this.access.assertProjectAccess(user, projectId);
   }
 }

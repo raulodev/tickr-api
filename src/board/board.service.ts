@@ -16,6 +16,7 @@ import { AddBoardIssueDto } from './dto/add-board-issue.dto.js';
 import { type SprintState } from './dto/board-response.dto.js';
 import { CreateSprintDto } from './dto/create-sprint.dto.js';
 import { MoveBoardIssueDto } from './dto/move-board-issue.dto.js';
+import { ProjectAccessService } from '../project/project-access.service.js';
 
 const userSelect = { id: true, name: true, email: true } as const;
 
@@ -114,7 +115,10 @@ const pickSprint = <T extends Pick<SprintRow, 'startsAt' | 'endsAt'>>(
 
 @Injectable()
 export class BoardService {
-  constructor(@InjectTenantDb() private db: ScopedPrismaClient) {}
+  constructor(
+    @InjectTenantDb() private db: ScopedPrismaClient,
+    private access: ProjectAccessService,
+  ) {}
 
   async getBoard(
     user: AuthUser,
@@ -122,7 +126,7 @@ export class BoardService {
     sprintId?: string,
     assigneeId?: string,
   ) {
-    const project = await this.getProjectOrFail(projectId);
+    const project = await this.getProjectOrFail(user, projectId);
     const board = await this.getOrCreateBoard(user.tenantId, projectId);
     const now = new Date();
 
@@ -188,7 +192,9 @@ export class BoardService {
 
   // One board per project: projects without a board get one here.
   async listBoards(user: AuthUser) {
+    const allowed = await this.access.accessibleProjectIds(user);
     const projects = await this.db.project.findMany({
+      where: allowed === null ? {} : { id: { in: allowed } },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       select: {
         id: true,
@@ -510,12 +516,13 @@ export class BoardService {
     return issues.map((issue) => toCard(issue));
   }
 
-  private async getProjectOrFail(projectId: string) {
+  private async getProjectOrFail(user: AuthUser, projectId: string) {
     const project = await this.db.project.findUnique({
       where: { id: projectId },
       select: { id: true, name: true, key: true },
     });
     if (!project) throw new NotFoundException(t('project.NOT_FOUND'));
+    await this.access.assertProjectAccess(user, projectId);
     return project;
   }
 
@@ -544,7 +551,7 @@ export class BoardService {
   }
 
   private async requireBoard(user: AuthUser, projectId: string) {
-    await this.getProjectOrFail(projectId);
+    await this.getProjectOrFail(user, projectId);
     const board = await this.getOrCreateBoard(user.tenantId, projectId);
     return { board };
   }

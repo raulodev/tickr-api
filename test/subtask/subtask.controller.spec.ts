@@ -50,12 +50,12 @@ describe('SubtaskController', () => {
   });
 
   describe('delegation to the service', () => {
-    it('list passes the issue id', async () => {
+    it('list passes the user and the issue id', async () => {
       subtasks.list.mockResolvedValue([subtask]);
 
-      const result = await controller.list('issue-1');
+      const result = await controller.list(user, 'issue-1');
 
-      expect(subtasks.list).toHaveBeenCalledWith('issue-1');
+      expect(subtasks.list).toHaveBeenCalledWith(user, 'issue-1');
       expect(result).toEqual([subtask]);
     });
 
@@ -73,9 +73,9 @@ describe('SubtaskController', () => {
       const dto = { completed: true };
       subtasks.update.mockResolvedValue({ ...subtask, completed: true });
 
-      const result = await controller.update('subtask-1', dto);
+      const result = await controller.update(user, 'subtask-1', dto);
 
-      expect(subtasks.update).toHaveBeenCalledWith('subtask-1', dto);
+      expect(subtasks.update).toHaveBeenCalledWith(user, 'subtask-1', dto);
       expect(result).toEqual({ ...subtask, completed: true });
     });
 
@@ -83,16 +83,16 @@ describe('SubtaskController', () => {
       subtasks.remove.mockResolvedValue(undefined);
 
       await expect(
-        controller.remove('subtask-1'),
+        controller.remove(user, 'subtask-1'),
       ).resolves.toBeUndefined();
-      expect(subtasks.remove).toHaveBeenCalledWith('subtask-1');
+      expect(subtasks.remove).toHaveBeenCalledWith(user, 'subtask-1');
     });
 
     it('propagates service errors without transforming them', async () => {
       const error = new Error('fallo');
       subtasks.list.mockRejectedValue(error);
 
-      await expect(controller.list('issue-1')).rejects.toBe(error);
+      await expect(controller.list(user, 'issue-1')).rejects.toBe(error);
     });
   });
 

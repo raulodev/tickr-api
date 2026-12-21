@@ -36,5 +36,6 @@
   "POSITION_INVALID": "The position must be an integer between 0 and 1000",
   "SUBTASK_CONTENT_REQUIRED": "The subtask content is required",
   "SUBTASK_CONTENT_MAX_LENGTH": "The subtask content must be at most {constraints.0} characters long",
-  "SUBTASK_COMPLETED_INVALID": "The completed value must be true or false"
+  "SUBTASK_COMPLETED_INVALID": "The completed value must be true or false",
+  "PROJECT_ID_INVALID": "Each project id must be a valid identifier"
 }

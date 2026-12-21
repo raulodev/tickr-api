@@ -17,6 +17,7 @@ import { UpdateIssueDto } from './dto/update-issue.dto.js';
 import { buildSearchFilter } from './issue-search.js';
 import { PaginationQueryDto } from '../common/pagination-query.dto.js';
 import { diffIssue } from './issue-history.js';
+import { ProjectAccessService } from '../project/project-access.service.js';
 
 const userSelect = { id: true, name: true, email: true } as const;
 
@@ -60,13 +61,18 @@ export class IssueService {
   constructor(
     @InjectTenantDb() private db: ScopedPrismaClient,
     private prisma: PrismaService, // Membership has no tenant scoping: query it with an explicit tenantId
+    private access: ProjectAccessService,
   ) {}
 
-  async list(query: ListIssuesQueryDto) {
+  async list(user: AuthUser, query: ListIssuesQueryDto) {
     const { page, limit, projectId, status, priority, assigneeId, label, q } =
       query;
+    const projectFilter: Prisma.IssueWhereInput = projectId
+      ? { projectId }
+      : await this.accessibleProjectFilter(user);
+    if (projectId) await this.access.assertProjectAccess(user, projectId);
     const where: Prisma.IssueWhereInput = {
-      projectId,
+      ...projectFilter,
       status,
       priority,
       assigneeId,
@@ -90,11 +96,12 @@ export class IssueService {
     };
   }
 
-  async findOne(id: string) {
-    return toResponse(await this.getOrFail(id));
+  async findOne(user: AuthUser, id: string) {
+    return toResponse(await this.getOrFail(user, id));
   }
 
   async create(user: AuthUser, dto: CreateIssueDto) {
+    await this.access.assertProjectAccess(user, dto.projectId);
     if (dto.assigneeId) await this.assertMember(user.tenantId, dto.assigneeId);
 
     try {
@@ -146,7 +153,7 @@ export class IssueService {
   }
 
   async update(user: AuthUser, id: string, dto: UpdateIssueDto) {
-    await this.getOrFail(id); // 404 before any other validation
+    await this.getOrFail(user, id); // 404 before any other validation
     if (dto.assigneeId) await this.assertMember(user.tenantId, dto.assigneeId);
 
     try {
@@ -198,13 +205,13 @@ export class IssueService {
     }
   }
 
-  async remove(id: string) {
-    await this.getOrFail(id);
+  async remove(user: AuthUser, id: string) {
+    await this.getOrFail(user, id);
     await this.db.issue.delete({ where: { id } });
   }
 
-  async history(id: string, { page, limit }: PaginationQueryDto) {
-    await this.getOrFail(id);
+  async history(user: AuthUser, id: string, { page, limit }: PaginationQueryDto) {
+    await this.getOrFail(user, id);
     const where = { issueId: id };
 
     const [data, total] = await Promise.all([
@@ -220,10 +227,16 @@ export class IssueService {
     return { data, meta: { total, page, limit } };
   }
 
-  private async getOrFail(id: string) {
+  private async getOrFail(user: AuthUser, id: string) {
     const issue = await this.db.issue.findUnique({ where: { id }, include });
     if (!issue) throw new NotFoundException(t('issue.NOT_FOUND'));
+    await this.access.assertProjectAccess(user, issue.projectId);
     return issue;
+  }
+
+  private async accessibleProjectFilter(user: AuthUser) {
+    const allowed = await this.access.accessibleProjectIds(user);
+    return allowed === null ? {} : { projectId: { in: allowed } };
   }
 
   private async assertMember(tenantId: string, userId: string) {

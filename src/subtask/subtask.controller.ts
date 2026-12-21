@@ -41,8 +41,11 @@ export class SubtaskController {
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
-  list(@Param('issueId', ParseUUIDPipe) issueId: string) {
-    return this.subtasks.list(issueId);
+  list(
+    @CurrentUser() user: AuthUser,
+    @Param('issueId', ParseUUIDPipe) issueId: string,
+  ) {
+    return this.subtasks.list(user, issueId);
   }
 
   @Post('issues/:issueId/subtasks')
@@ -64,10 +67,11 @@ export class SubtaskController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateSubtaskDto,
   ) {
-    return this.subtasks.update(id, dto);
+    return this.subtasks.update(user, id, dto);
   }
 
   @Delete('subtasks/:id')
@@ -76,7 +80,10 @@ export class SubtaskController {
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.subtasks.remove(id);
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.subtasks.remove(user, id);
   }
 }

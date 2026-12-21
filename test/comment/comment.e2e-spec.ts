@@ -85,6 +85,12 @@ describe('Comments (e2e)', () => {
         .send({ name: 'Tickr', key: 'TKR' })
         .expect(201)
     ).body.id as string;
+    // Ana can only access projects assigned to her.
+    await api()
+      .put(`/api/tenants/current/members/${anaId}/projects`)
+      .set(bearer(adminA))
+      .send({ projectIds: [projectId] })
+      .expect(200);
     const issueId = (
       await api()
         .post('/api/issues')

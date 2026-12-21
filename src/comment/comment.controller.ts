@@ -45,10 +45,11 @@ export class CommentController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
   list(
+    @CurrentUser() user: AuthUser,
     @Param('issueId', ParseUUIDPipe) issueId: string,
     @Query() query: PaginationQueryDto,
   ) {
-    return this.comments.list(issueId, query);
+    return this.comments.list(user, issueId, query);
   }
 
   @Post('issues/:issueId/comments')

@@ -31,6 +31,7 @@ model User {
   assignedIssues Issue[]        @relation("IssueAssignee")
   comments       Comment[]
   issueEvents    IssueEvent[]
+  projectMembers ProjectMember[]
   refreshTokens  RefreshToken[]
   authTokens     AuthToken[]
 }
@@ -82,13 +83,30 @@ model Project {
   key       String
   createdAt DateTime @default(now())
 
-  issueCounter Int          @default(0)
+  issueCounter Int             @default(0)
   issues       Issue[]
   board        AgileBoard?
+  members      ProjectMember[]
 
   @@unique([tenantId, key])
   @@unique([tenantId, id])
   @@index([tenantId])
+}
+
+// Gives a MEMBER access to one project. Administrators see every project without a row.
+model ProjectMember {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([tenantId, projectId])
+  @@index([userId])
 }
 
 model Issue {

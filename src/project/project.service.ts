@@ -3,11 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { type AuthUser } from '../auth/auth-user.js';
 import { Prisma } from '../generated/prisma/client.js';
 import {
   InjectTenantDb,
   type ScopedPrismaClient,
 } from '../prisma/tenant-db.provider.js';
+import { ProjectAccessService } from './project-access.service.js';
 import { PaginationQueryDto } from '../common/pagination-query.dto.js';
 import { t } from '../i18n/t.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
@@ -15,24 +17,31 @@ import { UpdateProjectDto } from './dto/update-project.dto.js';
 
 @Injectable()
 export class ProjectService {
-  constructor(@InjectTenantDb() private db: ScopedPrismaClient) {}
+  constructor(
+    @InjectTenantDb() private db: ScopedPrismaClient,
+    private access: ProjectAccessService,
+  ) {}
 
-  async list({ page, limit }: PaginationQueryDto) {
+  async list(user: AuthUser, { page, limit }: PaginationQueryDto) {
+    const allowed = await this.access.accessibleProjectIds(user);
+    const where = allowed === null ? {} : { id: { in: allowed } };
     const [data, total] = await Promise.all([
       this.db.project.findMany({
+        where,
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
-      this.db.project.count(),
+      this.db.project.count({ where }),
     ]);
     return { data, meta: { total, page, limit } };
   }
 
-  async findOne(id: string) {
+  async findOne(user: AuthUser, id: string) {
     // An id from another tenant is not found either: the extension filters by the active tenant
     const project = await this.db.project.findUnique({ where: { id } });
     if (!project) throw new NotFoundException(t('project.NOT_FOUND'));
+    await this.access.assertProjectAccess(user, id);
     return project;
   }
 
@@ -54,12 +63,18 @@ export class ProjectService {
   }
 
   async update(id: string, dto: UpdateProjectDto) {
-    await this.findOne(id);
+    await this.getOrFail(id);
     return this.db.project.update({ where: { id }, data: { name: dto.name } });
   }
 
   async remove(id: string) {
-    await this.findOne(id);
+    await this.getOrFail(id);
     await this.db.project.delete({ where: { id } });
+  }
+
+  private async getOrFail(id: string) {
+    const project = await this.db.project.findUnique({ where: { id } });
+    if (!project) throw new NotFoundException(t('project.NOT_FOUND'));
+    return project;
   }
 }

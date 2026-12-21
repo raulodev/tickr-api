@@ -45,16 +45,19 @@ describe('CommentController', () => {
   });
 
   describe('delegation to the service', () => {
-    it('list passes the issue id and the pagination', async () => {
+    it('list passes the user, the issue id and the pagination', async () => {
       const response = {
         data: [comment],
         meta: { total: 1, page: 2, limit: 10 },
       };
       comments.list.mockResolvedValue(response);
 
-      const result = await controller.list('issue-1', { page: 2, limit: 10 });
+      const result = await controller.list(user, 'issue-1', {
+        page: 2,
+        limit: 10,
+      });
 
-      expect(comments.list).toHaveBeenCalledWith('issue-1', {
+      expect(comments.list).toHaveBeenCalledWith(user, 'issue-1', {
         page: 2,
         limit: 10,
       });
@@ -95,7 +98,7 @@ describe('CommentController', () => {
       comments.list.mockRejectedValue(error);
 
       await expect(
-        controller.list('issue-1', { page: 1, limit: 20 }),
+        controller.list(user, 'issue-1', { page: 1, limit: 20 }),
       ).rejects.toBe(error);
     });
   });

@@ -58,6 +58,9 @@ describe('Projects (e2e)', () => {
     const { tenantId } = (
       await api().get('/api/auth/me').set(bearer(adminA)).expect(200)
     ).body;
+    const { sub: anaId } = (
+      await api().get('/api/auth/me').set(bearer(anaOwn)).expect(200)
+    ).body;
     await api()
       .post('/api/tenants/current/members')
       .set(bearer(adminA))
@@ -71,7 +74,7 @@ describe('Projects (e2e)', () => {
         .expect(200)
     ).body.access_token as string;
 
-    return { adminA, adminB, memberA };
+    return { adminA, adminB, memberA, memberAId: anaId };
   };
 
   beforeAll(async () => {
@@ -136,11 +139,29 @@ describe('Projects (e2e)', () => {
     expect(JSON.stringify(res.body)).toContain('letras mayúsculas');
   });
 
-  it('a member can see projects, but cannot create, edit or delete', async () => {
-    const { adminA, memberA } = await setup();
+  it('a member sees only assigned projects, but cannot create, edit or delete', async () => {
+    const { adminA, memberA, memberAId } = await setup();
     const { id } = (await createProject(adminA).expect(201)).body;
 
-    await api().get('/api/projects').set(bearer(memberA)).expect(200);
+    const before = await api()
+      .get('/api/projects')
+      .set(bearer(memberA))
+      .expect(200);
+    expect(before.body.data).toEqual([]);
+    await api().get(`/api/projects/${id}`).set(bearer(memberA)).expect(404);
+
+    await api()
+      .put(`/api/tenants/current/members/${memberAId}/projects`)
+      .set(bearer(adminA))
+      .send({ projectIds: [id] })
+      .expect(200);
+
+    const list = await api()
+      .get('/api/projects')
+      .set(bearer(memberA))
+      .expect(200);
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0].id).toBe(id);
     await api().get(`/api/projects/${id}`).set(bearer(memberA)).expect(200);
     await createProject(memberA, 'X', 'XX').expect(403);
     await api()
@@ -186,6 +207,94 @@ describe('Projects (e2e)', () => {
     expect(res.body.meta).toEqual({ total: 3, page: 2, limit: 2 });
 
     await api().get('/api/projects?limit=1000').set(bearer(adminA)).expect(400);
+  });
+
+  describe('project-level permissions', () => {
+    it('only an admin manages the projects assigned to a member', async () => {
+      const { adminA, memberA, memberAId } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+
+      await api()
+        .get(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(memberA))
+        .expect(403);
+      await api()
+        .put(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(memberA))
+        .send({ projectIds: [id] })
+        .expect(403);
+
+      const current = await api()
+        .get(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(adminA))
+        .expect(200);
+      expect(current.body).toEqual({ projectIds: [] });
+
+      await api()
+        .put(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(adminA))
+        .send({ projectIds: [id] })
+        .expect(200);
+      const assigned = await api()
+        .get(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(adminA))
+        .expect(200);
+      expect(assigned.body).toEqual({ projectIds: [id] });
+    });
+
+    it('a member cannot access issues, comments or the board of an unassigned project', async () => {
+      const { adminA, memberA, memberAId } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+      const issue = await api()
+        .post('/api/issues')
+        .set(bearer(adminA))
+        .send({ projectId: id, title: 'Private task' })
+        .expect(201);
+      const issueId = issue.body.id as string;
+
+      await api().get(`/api/issues?projectId=${id}`).set(bearer(memberA)).expect(404);
+      await api()
+        .get('/api/issues')
+        .set(bearer(memberA))
+        .expect(200)
+        .expect((res) => expect(res.body.data).toEqual([]));
+      await api().get(`/api/issues/${issueId}`).set(bearer(memberA)).expect(404);
+      await api()
+        .get(`/api/projects/${id}/board`)
+        .set(bearer(memberA))
+        .expect(404);
+      await api()
+        .get(`/api/issues/${issueId}/comments`)
+        .set(bearer(memberA))
+        .expect(404);
+
+      await api()
+        .put(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(adminA))
+        .send({ projectIds: [id] })
+        .expect(200);
+
+      await api().get(`/api/issues/${issueId}`).set(bearer(memberA)).expect(200);
+      await api()
+        .get(`/api/projects/${id}/board`)
+        .set(bearer(memberA))
+        .expect(200);
+    });
+
+    it('assigning an unknown project responds 404 and the validation rejects bad ids', async () => {
+      const { adminA, memberAId } = await setup();
+
+      await api()
+        .put(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(adminA))
+        .send({ projectIds: ['00000000-0000-4000-8000-000000000000'] })
+        .expect(404);
+      await api()
+        .put(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(adminA))
+        .send({ projectIds: ['no-es-uuid'] })
+        .expect(400);
+    });
   });
 
   describe('isolation between organizations', () => {

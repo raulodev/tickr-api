@@ -23,6 +23,12 @@ describe('TenantService', () => {
     issue: { updateMany: vi.fn(), findMany: vi.fn() },
     issueEvent: { createMany: vi.fn() },
     user: { findUnique: vi.fn() },
+    project: { findMany: vi.fn(), deleteMany: vi.fn() },
+    projectMember: {
+      findMany: vi.fn(),
+      deleteMany: vi.fn(),
+      createMany: vi.fn(),
+    },
   };
   const auth = { issueToken: vi.fn() };
 
@@ -148,6 +154,82 @@ describe('TenantService', () => {
     });
   });
 
+  describe('member projects', () => {
+    it('returns the assigned projects of a member', async () => {
+      prisma.membership.findUnique.mockResolvedValue({ role: Role.MEMBER });
+      prisma.projectMember.findMany.mockResolvedValue([
+        { projectId: 'project-1' },
+      ]);
+
+      await expect(
+        service.getMemberProjects('tenant-1', 'user-2'),
+      ).resolves.toEqual({ projectIds: ['project-1'] });
+      expect(prisma.projectMember.findMany).toHaveBeenCalledWith({
+        where: { tenantId: 'tenant-1', userId: 'user-2' },
+        orderBy: { createdAt: 'asc' },
+        select: { projectId: true },
+      });
+    });
+
+    it('an administrator has every project of the organization', async () => {
+      prisma.membership.findUnique.mockResolvedValue({ role: Role.ADMIN });
+      prisma.project.findMany.mockResolvedValue([
+        { id: 'project-1' },
+        { id: 'project-2' },
+      ]);
+
+      await expect(
+        service.getMemberProjects('tenant-1', 'admin-1'),
+      ).resolves.toEqual({ projectIds: ['project-1', 'project-2'] });
+    });
+
+    it('replaces the assigned projects of a member', async () => {
+      prisma.membership.findUnique.mockResolvedValue({ role: Role.MEMBER });
+      prisma.project.findMany.mockResolvedValue([
+        { id: 'project-1' },
+        { id: 'project-2' },
+      ]);
+
+      await expect(
+        service.setMemberProjects('tenant-1', 'user-2', {
+          projectIds: ['project-1', 'project-2', 'project-1'],
+        }),
+      ).resolves.toEqual({ projectIds: ['project-1', 'project-2'] });
+      expect(prisma.projectMember.deleteMany).toHaveBeenCalledWith({
+        where: { tenantId: 'tenant-1', userId: 'user-2' },
+      });
+      expect(prisma.projectMember.createMany).toHaveBeenCalledWith({
+        data: [
+          { tenantId: 'tenant-1', projectId: 'project-1', userId: 'user-2' },
+          { tenantId: 'tenant-1', projectId: 'project-2', userId: 'user-2' },
+        ],
+      });
+    });
+
+    it('rejects assigning projects to an administrator', async () => {
+      prisma.membership.findUnique.mockResolvedValue({ role: Role.ADMIN });
+
+      await expect(
+        service.setMemberProjects('tenant-1', 'admin-1', {
+          projectIds: ['project-1'],
+        }),
+      ).rejects.toThrow('project.ADMIN_ALWAYS_HAS_ACCESS');
+      expect(prisma.projectMember.createMany).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException for an unknown project', async () => {
+      prisma.membership.findUnique.mockResolvedValue({ role: Role.MEMBER });
+      prisma.project.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.setMemberProjects('tenant-1', 'user-2', {
+          projectIds: ['project-1'],
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.projectMember.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('addMember', () => {
     const dto: AddMemberDto = { email: 'member@test.com' };
     const user = {
@@ -253,6 +335,9 @@ describe('TenantService', () => {
             newValue: null,
           },
         ],
+      });
+      expect(prisma.projectMember.deleteMany).toHaveBeenCalledWith({
+        where: { tenantId: 'tenant-1', userId: 'user-2' },
       });
       expect(prisma.membership.delete).toHaveBeenCalledWith({
         where: { id: 'membership-1' },

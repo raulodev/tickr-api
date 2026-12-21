@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BoardService } from '../../src/board/board.service.js';
+import { ProjectAccessService } from '../../src/project/project-access.service.js';
 import { TENANT_DB } from '../../src/prisma/tenant-db.provider.js';
 import { Prisma, Role } from '../../src/generated/prisma/client.js';
 
@@ -81,6 +82,11 @@ describe('BoardService', () => {
     $transaction: vi.fn(),
   };
 
+  const access = {
+    accessibleProjectIds: vi.fn(),
+    assertProjectAccess: vi.fn(),
+  };
+
   const user = { sub: 'user-1', tenantId: 'tenant-1', role: Role.MEMBER };
   const project = { id: 'project-1', name: 'Tickr', key: 'TKR' };
   const board = { id: 'board-1', wipLimit: 10 };
@@ -121,6 +127,7 @@ describe('BoardService', () => {
 
   beforeEach(async () => {
     vi.resetAllMocks();
+    access.accessibleProjectIds.mockResolvedValue(null);
 
     db.$transaction.mockImplementation((cb) => cb(tx));
     db.project.findUnique.mockResolvedValue(project);
@@ -131,7 +138,11 @@ describe('BoardService', () => {
     db.issue.findMany.mockResolvedValue([]);
 
     const module = await Test.createTestingModule({
-      providers: [BoardService, { provide: TENANT_DB, useValue: db }],
+      providers: [
+        BoardService,
+        { provide: TENANT_DB, useValue: db },
+        { provide: ProjectAccessService, useValue: access },
+      ],
     }).compile();
 
     service = module.get(BoardService);

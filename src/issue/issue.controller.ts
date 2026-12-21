@@ -48,8 +48,8 @@ export class IssueController {
   @ApiOkResponse({ type: IssueListResponseDto })
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
-  list(@Query() query: ListIssuesQueryDto) {
-    return this.issues.list(query);
+  list(@CurrentUser() user: AuthUser, @Query() query: ListIssuesQueryDto) {
+    return this.issues.list(user, query);
   }
 
   @Get(':id')
@@ -57,8 +57,11 @@ export class IssueController {
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.issues.findOne(id);
+  findOne(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.issues.findOne(user, id);
   }
 
   @Post()
@@ -91,8 +94,11 @@ export class IssueController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.issues.remove(id);
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.issues.remove(user, id);
   }
 
   @Get(':id/history')
@@ -101,9 +107,10 @@ export class IssueController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
   history(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: PaginationQueryDto,
   ) {
-    return this.issues.history(id, query);
+    return this.issues.history(user, id, query);
   }
 }

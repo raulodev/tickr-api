@@ -8,13 +8,17 @@ import {
 } from '../prisma/tenant-db.provider.js';
 import { CreateSubtaskDto } from './dto/create-subtask.dto.js';
 import { UpdateSubtaskDto } from './dto/update-subtask.dto.js';
+import { ProjectAccessService } from '../project/project-access.service.js';
 
 @Injectable()
 export class SubtaskService {
-  constructor(@InjectTenantDb() private db: ScopedPrismaClient) {}
+  constructor(
+    @InjectTenantDb() private db: ScopedPrismaClient,
+    private access: ProjectAccessService,
+  ) {}
 
-  async list(issueId: string) {
-    await this.assertIssue(issueId);
+  async list(user: AuthUser, issueId: string) {
+    await this.assertIssue(user, issueId);
     return this.db.subtask.findMany({
       where: { issueId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -22,7 +26,7 @@ export class SubtaskService {
   }
 
   async create(user: AuthUser, issueId: string, dto: CreateSubtaskDto) {
-    await this.assertIssue(issueId);
+    await this.assertIssue(user, issueId);
     try {
       return await this.db.subtask.create({
         data: {
@@ -43,8 +47,8 @@ export class SubtaskService {
     }
   }
 
-  async update(id: string, dto: UpdateSubtaskDto) {
-    await this.getOrFail(id);
+  async update(user: AuthUser, id: string, dto: UpdateSubtaskDto) {
+    await this.getOrFail(user, id);
     return this.db.subtask.update({
       where: { id },
       data: {
@@ -54,22 +58,28 @@ export class SubtaskService {
     });
   }
 
-  async remove(id: string) {
-    await this.getOrFail(id);
+  async remove(user: AuthUser, id: string) {
+    await this.getOrFail(user, id);
     await this.db.subtask.delete({ where: { id } });
   }
 
-  private async getOrFail(id: string) {
-    const subtask = await this.db.subtask.findUnique({ where: { id } });
+  private async getOrFail(user: AuthUser, id: string) {
+    const subtask = await this.db.subtask.findUnique({
+      where: { id },
+      include: { issue: { select: { projectId: true } } },
+    });
     if (!subtask) throw new NotFoundException(t('subtask.NOT_FOUND'));
-    return subtask;
+    await this.access.assertProjectAccess(user, subtask.issue.projectId);
+    const { issue: _issue, ...rest } = subtask;
+    return rest;
   }
 
-  private async assertIssue(issueId: string) {
+  private async assertIssue(user: AuthUser, issueId: string) {
     const issue = await this.db.issue.findUnique({
       where: { id: issueId },
-      select: { id: true },
+      select: { id: true, projectId: true },
     });
     if (!issue) throw new NotFoundException(t('issue.NOT_FOUND'));
+    await this.access.assertProjectAccess(user, issue.projectId);
   }
 }
