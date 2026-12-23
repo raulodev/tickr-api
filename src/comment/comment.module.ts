@@ -7,5 +7,6 @@ import { CommentService } from './comment.service.js';
   imports: [ProjectModule],
   controllers: [CommentController],
   providers: [CommentService],
+  exports: [CommentService],
 })
 export class CommentModule {}

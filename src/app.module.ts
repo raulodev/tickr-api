@@ -17,6 +17,7 @@ import { SubtaskModule } from './subtask/subtask.module.js';
 import { TenantModule } from './tenant/tenant.module.js';
 import { UsersModule } from './users/users.module.js';
 import { HealthModule } from './health/health.module.js';
+import { McpServerModule } from './mcp/mcp-server.module.js';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { HealthModule } from './health/health.module.js';
     SubtaskModule,
     MetricsModule,
     HealthModule,
+    McpServerModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

@@ -73,6 +73,8 @@ Open `http://localhost:3000/api` for the Swagger UI.
 | `JWT_SECRET` | Yes | - | Secret used to sign and verify JWT access tokens. |
 | `JWT_EXPIRES_IN` | No | `15m` | Access-token lifetime, for example `15m`, `1h`, or `7d`. |
 | `APP_URL` | No | `http://localhost:3000` | Public base URL of the application. |
+| `MCP_RESOURCE` | No | `http://localhost:${PORT}/mcp` | Public URL of the MCP endpoint and audience of its tokens. |
+| `MCP_AUTHORIZATION_SERVERS` | No | Origin of `MCP_RESOURCE` | Comma-separated issuer URLs announced in the MCP protected resource metadata. |
 | `PORT` | No | `3000` | HTTP port used by the application. |
 | `CORS_ORIGINS` | No | Empty | Comma-separated exact browser origins allowed by CORS. |
 | `THROTTLE_LIMIT` | No | `100` | Maximum requests in the global throttle window. |
@@ -110,6 +112,10 @@ Do not commit `.env` or real database credentials. CORS remains disabled when
   `Accept-Language`.
 - Request throttling, security headers, tenant-aware database access, liveness,
   and readiness checks.
+- Model Context Protocol server at `/mcp` with the Tickr access token and the
+  read-only tools `list-projects`, `list-members`, `list-open-issues`,
+  `get-issue`, `get-issue-history`, `list-comments`, `list-subtasks`,
+  `search-issues` and `get-metrics` (see `docs/mcp-server-plan.md`).
 
 ## Authentication
 
@@ -155,6 +161,7 @@ groups:
 | `/api/issues/:issueId/subtasks` | List or create issue subtasks. |
 | `/api/subtasks/:id` | Update (content or completion) or delete a subtask. |
 | `GET /api/metrics/summary` | Read organization metrics, optionally filtered by project or assignee. |
+| `POST /mcp` | MCP server over Streamable HTTP (Bearer access token). |
 | `GET /api/health/live` | Check process liveness. |
 | `GET /api/health/ready` | Check database readiness. |
 
@@ -246,6 +253,7 @@ The database host in `DATABASE_URL` must be reachable from inside the container.
 - `src/comment/` - issue comments.
 - `src/subtask/` - issue subtasks.
 - `src/metrics/` - tenant project and assignee metrics.
+- `src/mcp/` - MCP server, token verifier, and tools.
 - `src/health/` - liveness and database readiness endpoints.
 - `src/prisma/` - Prisma setup and tenant-scoped database access.
 - `src/i18n/` - English and Spanish validation messages.

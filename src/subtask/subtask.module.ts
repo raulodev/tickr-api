@@ -7,5 +7,6 @@ import { SubtaskService } from './subtask.service.js';
   imports: [ProjectModule],
   controllers: [SubtaskController],
   providers: [SubtaskService],
+  exports: [SubtaskService],
 })
 export class SubtaskModule {}
