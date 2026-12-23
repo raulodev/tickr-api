@@ -7,5 +7,6 @@ import { IssueService } from './issue.service.js';
   imports: [ProjectModule],
   controllers: [IssueController],
   providers: [IssueService],
+  exports: [IssueService],
 })
 export class IssueModule {}

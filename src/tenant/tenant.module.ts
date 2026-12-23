@@ -8,5 +8,6 @@ import { ProjectModule } from '../project/project.module.js';
   imports: [AuthModule, ProjectModule],
   controllers: [TenantController],
   providers: [TenantService],
+  exports: [TenantService],
 })
 export class TenantModule {}
