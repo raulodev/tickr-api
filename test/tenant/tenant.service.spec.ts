@@ -16,13 +16,17 @@ describe('TenantService', () => {
     membership: {
       create: vi.fn(),
       findMany: vi.fn(),
+      findFirst: vi.fn(),
       findUnique: vi.fn(),
       count: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
       delete: vi.fn(),
     },
     issue: { updateMany: vi.fn(), findMany: vi.fn() },
     issueEvent: { createMany: vi.fn() },
     user: { findUnique: vi.fn() },
+    tenant: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
     project: { findMany: vi.fn(), deleteMany: vi.fn() },
     projectMember: {
       findMany: vi.fn(),
@@ -86,6 +90,7 @@ describe('TenantService', () => {
           name: 'Mi Empresa',
           slug: 'mi-empresa-a1b2c3',
           role: Role.ADMIN,
+          pinned: false,
         },
         ...token,
       });
@@ -130,27 +135,180 @@ describe('TenantService', () => {
   });
 
   describe('list', () => {
-    it('returns the user organizations in membership creation order', async () => {
+    it('returns the user organizations with the pinned one first', async () => {
       prisma.membership.findMany.mockResolvedValue([
         {
-          role: Role.ADMIN,
-          tenant: { id: 'tenant-1', name: 'First', slug: 'first' },
+          role: Role.MEMBER,
+          pinned: true,
+          tenant: { id: 'tenant-2', name: 'Second', slug: 'second' },
         },
         {
-          role: Role.MEMBER,
-          tenant: { id: 'tenant-2', name: 'Second', slug: 'second' },
+          role: Role.ADMIN,
+          pinned: false,
+          tenant: { id: 'tenant-1', name: 'First', slug: 'first' },
         },
       ]);
 
       await expect(service.list('user-1')).resolves.toEqual([
-        { id: 'tenant-1', name: 'First', slug: 'first', role: Role.ADMIN },
-        { id: 'tenant-2', name: 'Second', slug: 'second', role: Role.MEMBER },
+        {
+          id: 'tenant-2',
+          name: 'Second',
+          slug: 'second',
+          role: Role.MEMBER,
+          pinned: true,
+        },
+        {
+          id: 'tenant-1',
+          name: 'First',
+          slug: 'first',
+          role: Role.ADMIN,
+          pinned: false,
+        },
       ]);
       expect(prisma.membership.findMany).toHaveBeenCalledWith({
         where: { userId: 'user-1' },
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ pinned: 'desc' }, { createdAt: 'asc' }],
         include: { tenant: { select: { id: true, name: true, slug: true } } },
       });
+    });
+  });
+
+  describe('rename', () => {
+    it('renames the organization and regenerates its slug', async () => {
+      prisma.membership.findUnique.mockResolvedValue({
+        role: Role.ADMIN,
+        pinned: true,
+      });
+      prisma.tenant.update.mockResolvedValue({
+        id: 'tenant-1',
+        name: 'Renamed',
+        slug: 'renamed-a1b2c3',
+      });
+
+      await expect(
+        service.rename('tenant-1', 'user-1', { name: 'Renamed' }),
+      ).resolves.toEqual({
+        id: 'tenant-1',
+        name: 'Renamed',
+        slug: 'renamed-a1b2c3',
+        role: Role.ADMIN,
+        pinned: true,
+      });
+      expect(prisma.tenant.update).toHaveBeenCalledWith({
+        where: { id: 'tenant-1' },
+        data: {
+          name: 'Renamed',
+          slug: expect.stringMatching(/^renamed-[a-f0-9]{6}$/),
+        },
+        select: { id: true, name: true, slug: true },
+      });
+    });
+
+    it('throws NotFoundException when the user is not a member', async () => {
+      prisma.membership.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.rename('tenant-1', 'user-1', { name: 'Renamed' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.tenant.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('remove', () => {
+    it('deletes the organization and issues a token for the next organization', async () => {
+      prisma.tenant.findUnique.mockResolvedValue({ id: 'tenant-1' });
+      prisma.membership.findFirst.mockResolvedValue({
+        tenantId: 'tenant-2',
+        role: Role.ADMIN,
+      });
+      auth.issueToken.mockResolvedValue({ access_token: 'next-token' });
+
+      await expect(
+        service.remove('tenant-1', 'user-1'),
+      ).resolves.toEqual({ access_token: 'next-token' });
+      expect(prisma.tenant.delete).toHaveBeenCalledWith({
+        where: { id: 'tenant-1' },
+      });
+      expect(prisma.membership.findFirst).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+        orderBy: [{ pinned: 'desc' }, { createdAt: 'asc' }],
+      });
+      expect(auth.issueToken).toHaveBeenCalledWith('user-1', {
+        tenantId: 'tenant-2',
+        role: Role.ADMIN,
+      });
+    });
+
+    it('returns a null token when the user has no other organization', async () => {
+      prisma.tenant.findUnique.mockResolvedValue({ id: 'tenant-1' });
+      prisma.membership.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.remove('tenant-1', 'user-1'),
+      ).resolves.toEqual({ access_token: null });
+      expect(auth.issueToken).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the organization does not exist', async () => {
+      prisma.tenant.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.remove('tenant-1', 'user-1'),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.tenant.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setPinned', () => {
+    it('pins an organization and unpins the rest of the user organizations', async () => {
+      prisma.membership.findUnique.mockResolvedValue({
+        id: 'membership-1',
+        role: Role.ADMIN,
+        tenant: { id: 'tenant-1', name: 'Acme', slug: 'acme' },
+      });
+
+      await expect(
+        service.setPinned('user-1', 'tenant-1', { pinned: true }),
+      ).resolves.toEqual({
+        id: 'tenant-1',
+        name: 'Acme',
+        slug: 'acme',
+        role: Role.ADMIN,
+        pinned: true,
+      });
+      expect(prisma.membership.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', pinned: true },
+        data: { pinned: false },
+      });
+      expect(prisma.membership.update).toHaveBeenCalledWith({
+        where: { id: 'membership-1' },
+        data: { pinned: true },
+      });
+    });
+
+    it('unpins an organization', async () => {
+      prisma.membership.findUnique.mockResolvedValue({
+        id: 'membership-1',
+        role: Role.MEMBER,
+        tenant: { id: 'tenant-1', name: 'Acme', slug: 'acme' },
+      });
+
+      await expect(
+        service.setPinned('user-1', 'tenant-1', { pinned: false }),
+      ).resolves.toMatchObject({ pinned: false });
+      expect(prisma.membership.update).toHaveBeenCalledWith({
+        where: { id: 'membership-1' },
+        data: { pinned: false },
+      });
+    });
+
+    it('throws NotFoundException when the user is not a member', async () => {
+      prisma.membership.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.setPinned('user-1', 'tenant-1', { pinned: true }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.membership.update).not.toHaveBeenCalled();
     });
   });
 

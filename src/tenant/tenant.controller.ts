@@ -37,7 +37,10 @@ import {
 } from './dto/create-tenant-response.dto.js';
 import { AddMemberDto } from './dto/add-member.dto.js';
 import { ChangeRoleDto } from './dto/change-role.dto.js';
+import { DeleteTenantResponseDto } from './dto/delete-tenant-response.dto.js';
+import { SetTenantPinnedDto } from './dto/set-tenant-pinned.dto.js';
 import { TenantMemberResponseDto } from './dto/tenant-member-response.dto.js';
+import { UpdateTenantDto } from './dto/update-tenant.dto.js';
 import {
   MemberProjectsResponseDto,
   UpdateMemberProjectsDto,
@@ -63,6 +66,42 @@ export class TenantController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   list(@CurrentUser() user: AuthUser) {
     return this.tenants.list(user.sub);
+  }
+
+  @Patch('current')
+  @Roles(Role.ADMIN)
+  @ApiOkResponse({ type: TenantOrganizationResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  rename(@CurrentUser() user: AuthUser, @Body() dto: UpdateTenantDto) {
+    return this.tenants.rename(user.tenantId, user.sub, dto);
+  }
+
+  @Delete('current')
+  @Roles(Role.ADMIN)
+  @HttpCode(200)
+  @ApiOkResponse({ type: DeleteTenantResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  remove(@CurrentUser() user: AuthUser) {
+    return this.tenants.remove(user.tenantId, user.sub);
+  }
+
+  @Put(':tenantId/pinned')
+  @ApiOkResponse({ type: TenantOrganizationResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  setPinned(
+    @CurrentUser() user: AuthUser,
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() dto: SetTenantPinnedDto,
+  ) {
+    return this.tenants.setPinned(user.sub, tenantId, dto);
   }
 
   @Get('current/members')

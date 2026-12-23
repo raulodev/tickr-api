@@ -37,5 +37,6 @@
   "SUBTASK_CONTENT_REQUIRED": "El contenido de la subtarea es obligatorio",
   "SUBTASK_CONTENT_MAX_LENGTH": "El contenido de la subtarea no puede superar los {constraints.0} caracteres",
   "SUBTASK_COMPLETED_INVALID": "El valor de completada debe ser verdadero o falso",
-  "PROJECT_ID_INVALID": "Cada identificador de proyecto debe ser válido"
+  "PROJECT_ID_INVALID": "Cada identificador de proyecto debe ser válido",
+  "PINNED_INVALID": "El valor de fijada debe ser verdadero o falso"
 }

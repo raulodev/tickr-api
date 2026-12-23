@@ -14,6 +14,9 @@ export class AuthOrganizationResponseDto {
 
   @ApiProperty({ enum: Role, enumName: 'Role' })
   role!: Role;
+
+  @ApiProperty()
+  pinned!: boolean;
 }
 
 export class AuthLoginResponseDto extends AuthSessionResponseDto {

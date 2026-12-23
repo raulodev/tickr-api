@@ -138,7 +138,10 @@ groups:
 | `POST /api/auth/refresh` | Rotate a refresh token. |
 | `POST /api/auth/logout` | Revoke a refresh token. |
 | `POST /api/auth/logout-all` | Revoke all sessions for the current user. |
-| `GET/POST /api/tenants` | List or create organizations. |
+| `GET/POST /api/tenants` | List (pinned organization first) or create organizations. |
+| `PATCH /api/tenants/current` | Rename the current organization (admin). |
+| `DELETE /api/tenants/current` | Delete the current organization (admin). Returns a token for the next organization or null. |
+| `PUT /api/tenants/:tenantId/pinned` | Pin or unpin an organization of the user so it appears first. |
 | `/api/tenants/current/members` | List, add, remove, or change organization members. |
 | `/api/tenants/current/members/:userId/projects` | Get or replace the projects assigned to a member. |
 | `/api/projects` | List, inspect, create, update, or delete projects. |

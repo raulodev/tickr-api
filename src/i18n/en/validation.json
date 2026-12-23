@@ -37,5 +37,6 @@
   "SUBTASK_CONTENT_REQUIRED": "The subtask content is required",
   "SUBTASK_CONTENT_MAX_LENGTH": "The subtask content must be at most {constraints.0} characters long",
   "SUBTASK_COMPLETED_INVALID": "The completed value must be true or false",
-  "PROJECT_ID_INVALID": "Each project id must be a valid identifier"
+  "PROJECT_ID_INVALID": "Each project id must be a valid identifier",
+  "PINNED_INVALID": "The pinned value must be true or false"
 }

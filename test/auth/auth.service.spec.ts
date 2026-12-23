@@ -23,6 +23,7 @@ vi.mock('../../src/auth/providers/auth-provider.factory.js', () => ({
 describe('AuthService', () => {
   const transaction = {
     tenant: { create: vi.fn() },
+    membership: { create: vi.fn() },
     user: { create: vi.fn() },
     refreshToken: { updateMany: vi.fn(), create: vi.fn() },
   };
@@ -46,6 +47,7 @@ describe('AuthService', () => {
       {
         tenantId: 'tenant-1',
         role: Role.ADMIN,
+        pinned: false,
         tenant: { id: 'tenant-1', name: 'Acme', slug: 'acme' },
       },
     ],
@@ -128,7 +130,13 @@ describe('AuthService', () => {
         access_token: 'access-token',
         refresh_token: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
         organizations: [
-          { id: 'tenant-1', name: 'Acme', slug: 'acme', role: Role.ADMIN },
+          {
+            id: 'tenant-1',
+            name: 'Acme',
+            slug: 'acme',
+            role: Role.ADMIN,
+            pinned: false,
+          },
         ],
       });
       expect(prisma.refreshToken.deleteMany).toHaveBeenCalledWith({
@@ -142,9 +150,32 @@ describe('AuthService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
       expect(transaction.tenant.create).not.toHaveBeenCalled();
       expect(result.organizations).toEqual([
-        { id: 'tenant-1', name: 'Acme', slug: 'acme', role: Role.ADMIN },
+        {
+          id: 'tenant-1',
+          name: 'Acme',
+          slug: 'acme',
+          role: Role.ADMIN,
+          pinned: false,
+        },
       ]);
       expect(result.refresh_token).toEqual(expect.any(String));
+    });
+
+    it('creates a default organization for an existing account without organizations', async () => {
+      prisma.user.findUniqueOrThrow
+        .mockResolvedValueOnce({ id: user.id, memberships: [] })
+        .mockResolvedValue(user);
+
+      const result = await service.login(dto);
+
+      expect(transaction.tenant.create).toHaveBeenCalledWith({
+        data: { name: 'Default', slug: expect.any(String) },
+      });
+      expect(transaction.membership.create).toHaveBeenCalledWith({
+        data: { userId: user.id, tenantId: 'tenant-1', role: Role.ADMIN },
+      });
+      expect(prisma.user.findUniqueOrThrow).toHaveBeenCalledTimes(2);
+      expect(result.organizations).toHaveLength(1);
     });
 
     it('rejects invalid credentials before querying users', async () => {
