@@ -324,4 +324,236 @@ describe('Tenants and memberships (e2e)', () => {
       ).toBe(1);
     });
   });
+
+  describe('PATCH /tenants/current (rename)', () => {
+    it('an admin renames the organization and regenerates the slug', async () => {
+      const { adminToken, anaToken, tenantId } = await setup();
+
+      const res = await api()
+        .patch('/api/tenants/current')
+        .set(bearer(adminToken))
+        .send({ name: 'Renamed Org' })
+        .expect(200);
+
+      expect(res.body).toMatchObject({
+        id: tenantId,
+        name: 'Renamed Org',
+        role: 'ADMIN',
+        pinned: false,
+      });
+      expect(res.body.slug).toMatch(/^renamed-org-[a-f0-9]{6}$/);
+
+      const adminList = await api()
+        .get('/api/tenants')
+        .set(bearer(adminToken))
+        .expect(200);
+      expect(adminList.body).toContainEqual({
+        id: tenantId,
+        name: 'Renamed Org',
+        slug: res.body.slug,
+        role: 'ADMIN',
+        pinned: false,
+      });
+
+      const memberList = await api()
+        .get('/api/tenants')
+        .set(bearer(anaToken))
+        .expect(200);
+      expect(
+        memberList.body.find((org: { id: string }) => org.id === tenantId),
+      ).toMatchObject({ id: tenantId, name: 'Renamed Org', role: 'MEMBER' });
+    });
+
+    it('a member cannot rename the organization', async () => {
+      const { anaToken } = await setup();
+
+      await api()
+        .patch('/api/tenants/current')
+        .set(bearer(anaToken))
+        .send({ name: 'Hack' })
+        .expect(403);
+    });
+
+    it('validates the name', async () => {
+      const { adminToken } = await setup();
+      const rename = (body: object) =>
+        api()
+          .patch('/api/tenants/current')
+          .set(bearer(adminToken))
+          .send(body);
+
+      await rename({}).expect(400);
+      await rename({ name: 'a' }).expect(400);
+      await rename({ name: 123 }).expect(400);
+    });
+  });
+
+  describe('PUT /tenants/:tenantId/pinned (pin)', () => {
+    const pin = (token: string, tenantId: string, body: object) =>
+      api()
+        .put(`/api/tenants/${tenantId}/pinned`)
+        .set(bearer(token))
+        .send(body);
+
+    const list = (token: string) =>
+      api().get('/api/tenants').set(bearer(token)).expect(200);
+
+    it('pins one organization first and unpins the previous one', async () => {
+      const token = await loginUser('pin@test.com');
+      const { tenantId: firstId } = (await me(token).expect(200)).body;
+      const second = await api()
+        .post('/api/tenants')
+        .set(bearer(token))
+        .send({ name: 'Second Org' })
+        .expect(201);
+      const { tenantId: secondId } = (
+        await me(second.body.access_token).expect(200)
+      ).body;
+
+      const pinned = await pin(token, secondId, { pinned: true }).expect(200);
+      expect(pinned.body).toMatchObject({
+        id: secondId,
+        name: 'Second Org',
+        pinned: true,
+      });
+
+      let orgs = (await list(token)).body;
+      expect(ids(orgs)).toEqual([secondId, firstId]);
+      expect(orgs.map((org: { pinned: boolean }) => org.pinned)).toEqual([
+        true,
+        false,
+      ]);
+
+      await pin(token, firstId, { pinned: true }).expect(200);
+      orgs = (await list(token)).body;
+      expect(ids(orgs)).toEqual([firstId, secondId]);
+      expect(orgs.map((org: { pinned: boolean }) => org.pinned)).toEqual([
+        true,
+        false,
+      ]);
+
+      const login = await api()
+        .post('/api/auth/login')
+        .send({
+          email: 'pin@test.com',
+          provider: 'GITHUB',
+          oAuthToken: 'mock-oauth-token',
+          name: 'Pin User',
+        })
+        .expect(200);
+      expect(ids(login.body.organizations)).toEqual([firstId, secondId]);
+      expect(login.body.organizations[0].pinned).toBe(true);
+
+      await pin(token, firstId, { pinned: false }).expect(200);
+      orgs = (await list(token)).body;
+      expect(ids(orgs)).toEqual([firstId, secondId]);
+      expect(
+        orgs.every((org: { pinned: boolean }) => org.pinned === false),
+      ).toBe(true);
+    });
+
+    it('a member can pin their organizations', async () => {
+      const { anaToken, tenantId } = await setup();
+
+      const res = await pin(anaToken, tenantId, { pinned: true }).expect(200);
+      expect(res.body).toMatchObject({ id: tenantId, pinned: true });
+
+      const orgs = (await list(anaToken)).body;
+      expect(orgs[0]).toMatchObject({ id: tenantId, pinned: true });
+    });
+
+    it('responds 404 for an organization where the user is not a member', async () => {
+      const { adminToken } = await setup();
+      const otherToken = await loginUser('other@test.com');
+      const { tenantId: otherTenant } = (
+        await me(otherToken).expect(200)
+      ).body;
+
+      await pin(adminToken, otherTenant, { pinned: true }).expect(404);
+    });
+
+    it('validates the organization id and the pinned value', async () => {
+      const { adminToken, tenantId } = await setup();
+
+      await api()
+        .put('/api/tenants/not-a-uuid/pinned')
+        .set(bearer(adminToken))
+        .send({ pinned: true })
+        .expect(400);
+      await pin(adminToken, tenantId, {}).expect(400);
+      await pin(adminToken, tenantId, { pinned: 'yes' }).expect(400);
+    });
+  });
+
+  describe('DELETE /tenants/current', () => {
+    it('deletes the organization and its data, and returns a token for the next organization', async () => {
+      const token = await loginUser('delete@test.com');
+      const { tenantId: firstId } = (await me(token).expect(200)).body;
+
+      const project = await api()
+        .post('/api/projects')
+        .set(bearer(token))
+        .send({ name: 'Project', key: 'PRJ' })
+        .expect(201);
+
+      const second = await api()
+        .post('/api/tenants')
+        .set(bearer(token))
+        .send({ name: 'Temp Org' })
+        .expect(201);
+      const secondToken = second.body.access_token as string;
+
+      const res = await api()
+        .delete('/api/tenants/current')
+        .set(bearer(secondToken))
+        .expect(200);
+      expect(res.body.access_token).toEqual(expect.any(String));
+
+      const next = await me(res.body.access_token).expect(200);
+      expect(next.body.tenantId).toBe(firstId);
+
+      // The old token pointed to the deleted organization
+      await me(secondToken).expect(401);
+
+      const orgs = await api()
+        .get('/api/tenants')
+        .set(bearer(res.body.access_token))
+        .expect(200);
+      expect(ids(orgs.body)).toEqual([firstId]);
+
+      // Deleting the last organization leaves no organization at all
+      const last = await api()
+        .delete('/api/tenants/current')
+        .set(bearer(res.body.access_token))
+        .expect(200);
+      expect(last.body.access_token).toBeNull();
+      await me(token).expect(401);
+      expect(
+        await prisma.project.findUnique({ where: { id: project.body.id } }),
+      ).toBeNull();
+
+      // Logging in again creates a default organization
+      const newToken = await loginUser('delete@test.com');
+      const fresh = await me(newToken).expect(200);
+      expect(fresh.body.tenantId).not.toBe(firstId);
+      const freshOrgs = await api()
+        .get('/api/tenants')
+        .set(bearer(newToken))
+        .expect(200);
+      expect(freshOrgs.body).toHaveLength(1);
+    });
+
+    it('a member cannot delete the organization', async () => {
+      const { anaToken } = await setup();
+
+      await api()
+        .delete('/api/tenants/current')
+        .set(bearer(anaToken))
+        .expect(403);
+    });
+  });
 });
+
+function ids(orgs: { id: string }[]): string[] {
+  return orgs.map((org) => org.id);
+}

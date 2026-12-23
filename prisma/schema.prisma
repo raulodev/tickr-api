@@ -41,6 +41,7 @@ model Membership {
   userId    String
   tenantId  String
   role      Role     @default(MEMBER)
+  pinned    Boolean  @default(false)
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)

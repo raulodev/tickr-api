@@ -15,6 +15,9 @@ describe('TenantController', () => {
   const tenants = {
     create: vi.fn(),
     list: vi.fn(),
+    rename: vi.fn(),
+    remove: vi.fn(),
+    setPinned: vi.fn(),
     listMembers: vi.fn(),
     addMember: vi.fn(),
     removeMember: vi.fn(),
@@ -59,6 +62,34 @@ describe('TenantController', () => {
 
     await expect(controller.list(user)).resolves.toBe(organizations);
     expect(tenants.list).toHaveBeenCalledWith(user.sub);
+  });
+
+  it('renames the authenticated user organization', async () => {
+    const dto = { name: 'Renamed' };
+    const organization = { id: 'tenant-1', name: 'Renamed', role: Role.ADMIN };
+    tenants.rename.mockResolvedValue(organization);
+
+    await expect(controller.rename(user, dto)).resolves.toBe(organization);
+    expect(tenants.rename).toHaveBeenCalledWith(user.tenantId, user.sub, dto);
+  });
+
+  it('deletes the authenticated user organization', async () => {
+    const result = { access_token: 'next-token' };
+    tenants.remove.mockResolvedValue(result);
+
+    await expect(controller.remove(user)).resolves.toBe(result);
+    expect(tenants.remove).toHaveBeenCalledWith(user.tenantId, user.sub);
+  });
+
+  it('pins an organization of the authenticated user', async () => {
+    const dto = { pinned: true };
+    const organization = { id: 'tenant-2', pinned: true };
+    tenants.setPinned.mockResolvedValue(organization);
+
+    await expect(
+      controller.setPinned(user, 'tenant-2', dto),
+    ).resolves.toBe(organization);
+    expect(tenants.setPinned).toHaveBeenCalledWith(user.sub, 'tenant-2', dto);
   });
 
   it('lists members of the authenticated user organization', async () => {

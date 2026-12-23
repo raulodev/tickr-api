@@ -13,6 +13,9 @@ export class TenantOrganizationResponseDto {
 
   @ApiProperty({ enum: Role, enumName: 'Role' })
   role!: Role;
+
+  @ApiProperty()
+  pinned!: boolean;
 }
 
 export class CreateTenantResponseDto {

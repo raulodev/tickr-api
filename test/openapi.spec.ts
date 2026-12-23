@@ -133,6 +133,9 @@ describe('OpenAPI', () => {
       ['/api/projects/{id}', 'patch', '200'],
       ['/api/projects/{id}', 'delete', '204'],
       ['/api/tenants', 'post', '201'],
+      ['/api/tenants/current', 'patch', '200'],
+      ['/api/tenants/current', 'delete', '200'],
+      ['/api/tenants/{tenantId}/pinned', 'put', '200'],
       ['/api/tenants/current/members', 'get', '200'],
       ['/api/tenants/current/members', 'post', '201'],
       ['/api/tenants/current/members/{userId}', 'delete', '204'],
@@ -202,6 +205,15 @@ describe('OpenAPI', () => {
     expect(responseSchema(document, '/api/tenants', 'post', '201')).toEqual({
       $ref: '#/components/schemas/CreateTenantResponseDto',
     });
+    expect(
+      responseSchema(document, '/api/tenants/current', 'patch', '200'),
+    ).toEqual({ $ref: '#/components/schemas/TenantOrganizationResponseDto' });
+    expect(
+      responseSchema(document, '/api/tenants/current', 'delete', '200'),
+    ).toEqual({ $ref: '#/components/schemas/DeleteTenantResponseDto' });
+    expect(
+      responseSchema(document, '/api/tenants/{tenantId}/pinned', 'put', '200'),
+    ).toEqual({ $ref: '#/components/schemas/TenantOrganizationResponseDto' });
     expect(
       responseSchema(document, '/api/tenants', 'get', '200'),
     ).toMatchObject({

@@ -7,6 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
+import { MEMBERSHIP_ORDER_BY } from '../common/membership-order.js';
 import { generateSlug } from '../common/slug.js';
 import { Prisma, Role } from '../generated/prisma/client.js';
 import { t } from '../i18n/t.js';
@@ -64,15 +65,30 @@ export class AuthService {
       });
     }
 
-    const user = await this.prisma.user.findUniqueOrThrow({
+    const membershipsInclude = {
+      orderBy: MEMBERSHIP_ORDER_BY,
+      include: { tenant: { select: { id: true, name: true, slug: true } } },
+    } as const;
+    let user = await this.prisma.user.findUniqueOrThrow({
       where: { email: dto.email },
-      include: {
-        memberships: {
-          orderBy: { createdAt: 'asc' },
-          include: { tenant: { select: { id: true, name: true, slug: true } } },
-        },
-      },
+      include: { memberships: membershipsInclude },
     });
+
+    // A user can lose their last organization when an admin deletes it.
+    if (user.memberships.length === 0) {
+      await this.prisma.$transaction(async (tx) => {
+        const tenant = await tx.tenant.create({
+          data: { name: 'Default', slug: generateSlug('Default') },
+        });
+        await tx.membership.create({
+          data: { userId: user.id, tenantId: tenant.id, role: Role.ADMIN },
+        });
+      });
+      user = await this.prisma.user.findUniqueOrThrow({
+        where: { email: dto.email },
+        include: { memberships: membershipsInclude },
+      });
+    }
 
     const [membership] = user.memberships;
 
@@ -84,6 +100,7 @@ export class AuthService {
         name: m.tenant.name,
         slug: m.tenant.slug,
         role: m.role,
+        pinned: m.pinned,
       })),
     };
   }
@@ -281,7 +298,7 @@ export class AuthService {
     }
     const first = await this.prisma.membership.findFirst({
       where: { userId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: MEMBERSHIP_ORDER_BY,
     });
     if (!first) throw new ForbiddenException(t('auth.NO_ORGANIZATION'));
     return first;
