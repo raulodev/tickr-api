@@ -9,11 +9,15 @@ describe('TickrTokenVerifier', () => {
   const payload = { sub: 'user-1', tenantId: 'tenant-1', exp: now + 900 };
 
   const jwt = { verifyAsync: vi.fn() };
-  const prisma = { membership: { findUnique: vi.fn() } };
+  const prisma = {
+    membership: { findUnique: vi.fn() },
+    mcpToken: { findUnique: vi.fn(), update: vi.fn() },
+  };
   let verifier: TickrTokenVerifier;
 
   beforeEach(() => {
     vi.resetAllMocks();
+    prisma.mcpToken.findUnique.mockResolvedValue(null);
     verifier = new TickrTokenVerifier(jwt as never, prisma as never, resource);
   });
 
@@ -62,6 +66,48 @@ describe('TickrTokenVerifier', () => {
     jwt.verifyAsync.mockResolvedValue(payload);
     prisma.membership.findUnique.mockResolvedValue(null);
 
+    await expect(verifier.verifyAccessToken('token-1')).rejects.toThrow(
+      UnauthorizedException,
+    );
+  });
+
+  it('accepts an OAuth access token for this resource with its scopes', async () => {
+    jwt.verifyAsync.mockResolvedValue({
+      ...payload,
+      aud: resource,
+      iss: new URL(resource).origin,
+      scope: 'mcp',
+      client_id: 'client-1',
+    });
+    prisma.membership.findUnique.mockResolvedValue({ role: Role.ADMIN });
+
+    const info = await verifier.verifyAccessToken('token-1');
+
+    expect(info).toMatchObject({
+      clientId: 'client-1',
+      scopes: ['mcp'],
+      resource: new URL(resource),
+    });
+  });
+
+  it('refuses an OAuth token for another audience or issuer', async () => {
+    prisma.membership.findUnique.mockResolvedValue({ role: Role.ADMIN });
+    jwt.verifyAsync.mockResolvedValue({
+      ...payload,
+      aud: 'http://localhost:9000/mcp',
+      iss: new URL(resource).origin,
+      scope: 'mcp',
+    });
+    await expect(verifier.verifyAccessToken('token-1')).rejects.toThrow(
+      UnauthorizedException,
+    );
+
+    jwt.verifyAsync.mockResolvedValue({
+      ...payload,
+      aud: resource,
+      iss: 'http://other.example',
+      scope: 'mcp',
+    });
     await expect(verifier.verifyAccessToken('token-1')).rejects.toThrow(
       UnauthorizedException,
     );

@@ -18,6 +18,8 @@ import { TenantModule } from './tenant/tenant.module.js';
 import { UsersModule } from './users/users.module.js';
 import { HealthModule } from './health/health.module.js';
 import { McpServerModule } from './mcp/mcp-server.module.js';
+import { McpTokenModule } from './mcp-token/mcp-token.module.js';
+import { OAuthModule } from './oauth/oauth.module.js';
 
 @Module({
   imports: [
@@ -60,6 +62,8 @@ import { McpServerModule } from './mcp/mcp-server.module.js';
     MetricsModule,
     HealthModule,
     McpServerModule,
+    McpTokenModule,
+    OAuthModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

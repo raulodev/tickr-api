@@ -100,6 +100,16 @@ export class IssueService {
     return toResponse(await this.getOrFail(user, id));
   }
 
+  /** Checks that the issue exists and the user can access its project. */
+  async assertAccess(user: AuthUser, id: string) {
+    const issue = await this.db.issue.findUnique({
+      where: { id },
+      select: { projectId: true },
+    });
+    if (!issue) throw new NotFoundException(t('issue.NOT_FOUND'));
+    await this.access.assertProjectAccess(user, issue.projectId);
+  }
+
   async create(user: AuthUser, dto: CreateIssueDto) {
     await this.access.assertProjectAccess(user, dto.projectId);
     if (dto.assigneeId) await this.assertMember(user.tenantId, dto.assigneeId);
