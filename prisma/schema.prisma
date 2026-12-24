@@ -18,7 +18,10 @@ model Tenant {
   slug        String       @unique
   createdAt   DateTime     @default(now())
   memberships Membership[]
+  mcpTokens   McpToken[]
   projects    Project[]
+  oauthCodes  OAuthAuthorizationCode[]
+  oauthTokens OAuthRefreshToken[]
 }
 
 model User {
@@ -27,6 +30,7 @@ model User {
   name           String?
   createdAt      DateTime       @default(now())
   memberships    Membership[]
+  mcpTokens      McpToken[]
   reportedIssues Issue[]        @relation("IssueReporter")
   assignedIssues Issue[]        @relation("IssueAssignee")
   comments       Comment[]
@@ -34,6 +38,8 @@ model User {
   projectMembers ProjectMember[]
   refreshTokens  RefreshToken[]
   authTokens     AuthToken[]
+  oauthCodes     OAuthAuthorizationCode[]
+  oauthTokens    OAuthRefreshToken[]
 }
 
 model Membership {
@@ -248,6 +254,87 @@ model IssueEvent {
 
   @@index([tenantId, issueId, seq])
   @@index([actorId])
+}
+
+model McpToken {
+  id         String    @id @default(uuid())
+  userId     String
+  tenantId   String
+  label      String
+  tokenHash  String    @unique
+  expiresAt  DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tenantId])
+}
+
+// OAuth 2.1 client registered through dynamic client registration (RFC 7591).
+model OAuthClient {
+  id                      String                    @id @default(uuid())
+  name                    String
+  redirectUris            String[]
+  grantTypes              String[]
+  responseTypes           String[]
+  tokenEndpointAuthMethod String                    @default("none")
+  scopes                  String[]
+  clientSecretHash        String?
+  createdAt               DateTime                  @default(now())
+  codes                   OAuthAuthorizationCode[]
+  refreshTokens           OAuthRefreshToken[]
+}
+
+// One-time authorization code bound to PKCE, client, user, organization and resource.
+model OAuthAuthorizationCode {
+  id                  String    @id @default(uuid())
+  codeHash            String    @unique
+  clientId            String
+  userId              String
+  tenantId            String
+  redirectUri         String
+  scope               String
+  resource            String
+  codeChallenge       String
+  codeChallengeMethod String
+  expiresAt           DateTime
+  usedAt              DateTime?
+  createdAt           DateTime  @default(now())
+
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([tenantId])
+}
+
+// OAuth refresh token. Rotation links every token of one authorization to familyId.
+model OAuthRefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  familyId  String
+  clientId  String
+  userId    String
+  tenantId  String
+  scope     String
+  resource  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([clientId])
+  @@index([userId])
+  @@index([tenantId])
 }
 
 model RefreshToken {

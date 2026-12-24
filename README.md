@@ -75,6 +75,10 @@ Open `http://localhost:3000/api` for the Swagger UI.
 | `APP_URL` | No | `http://localhost:3000` | Public base URL of the application. |
 | `MCP_RESOURCE` | No | `http://localhost:${PORT}/mcp` | Public URL of the MCP endpoint and audience of its tokens. |
 | `MCP_AUTHORIZATION_SERVERS` | No | Origin of `MCP_RESOURCE` | Comma-separated issuer URLs announced in the MCP protected resource metadata. |
+| `OAUTH_ISSUER` | No | Origin of `MCP_RESOURCE` | Issuer URL of the OAuth 2.1 authorization server. |
+| `OAUTH_CONSENT_URL` | No | `${APP_URL}/oauth/consent` | Public page where users sign in and approve an MCP client. |
+| `OAUTH_ACCESS_TOKEN_TTL_SECONDS` | No | `3600` | Lifetime of OAuth access tokens in seconds. |
+| `OAUTH_REFRESH_TOKEN_TTL_DAYS` | No | `30` | Lifetime of OAuth refresh tokens in days. |
 | `PORT` | No | `3000` | HTTP port used by the application. |
 | `CORS_ORIGINS` | No | Empty | Comma-separated exact browser origins allowed by CORS. |
 | `THROTTLE_LIMIT` | No | `100` | Maximum requests in the global throttle window. |
@@ -115,7 +119,13 @@ Do not commit `.env` or real database credentials. CORS remains disabled when
 - Model Context Protocol server at `/mcp` with the Tickr access token and the
   read-only tools `list-projects`, `list-members`, `list-open-issues`,
   `get-issue`, `get-issue-history`, `list-comments`, `list-subtasks`,
-  `search-issues` and `get-metrics` (see `docs/mcp-server-plan.md`).
+  `search-issues` and `get-metrics`; the write tools `create-issue`,
+  `add-comment` and `change-issue-status` ask the user to confirm and follow
+  the role and project permissions of the token. It also exposes the resource
+  template `tickr://projects/{id}` and the prompt `draft-issue-reply`. MCP clients
+  can also connect with OAuth 2.1: dynamic client registration, PKCE, resource
+  indicators and rotating refresh tokens are served at `/.well-known/oauth-authorization-server`
+  and `/oauth/*` (see `docs/mcp-server-plan.md`).
 
 ## Authentication
 

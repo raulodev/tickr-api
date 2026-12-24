@@ -14,10 +14,15 @@ import { IssuesMcpTools } from './issues.mcp-tools.js';
 import { MembersMcpTools } from './members.mcp-tools.js';
 import { MetricsMcpTools } from './metrics.mcp-tools.js';
 import { ProjectsMcpTools } from './projects.mcp-tools.js';
+import { PromptsMcpTools } from './prompts.mcp-tools.js';
+import { ResourcesMcpTools } from './resources.mcp-tools.js';
 import { SubtasksMcpTools } from './subtasks.mcp-tools.js';
 import { TickrTokenVerifier } from './tickr-token.verifier.js';
-
-const DEFAULT_PORT = '3000';
+import { WriteMcpTools } from './write.mcp-tools.js';
+import {
+  resolveMcpResource,
+  resolveOAuthIssuer,
+} from './mcp-settings.js';
 
 function list(value: string | undefined): string[] {
   return (value ?? '')
@@ -41,9 +46,8 @@ function list(value: string | undefined): string[] {
         jwt: JwtService,
         prisma: PrismaService,
       ) => {
-        const resource =
-          config.get<string>('MCP_RESOURCE')?.trim() ||
-          `http://localhost:${config.get<string>('PORT') ?? DEFAULT_PORT}/mcp`;
+        const resource = resolveMcpResource(config);
+        const issuer = resolveOAuthIssuer(config);
         const configured = list(config.get<string>('MCP_AUTHORIZATION_SERVERS'));
         const authorizationServers =
           configured.length > 0 ? configured : [new URL(resource).origin];
@@ -52,15 +56,21 @@ function list(value: string | undefined): string[] {
           name: 'tickr',
           version: '1.0.0',
           instructions:
-            'Use the Tickr tools to read the organization data of the access token. ' +
+            'Use the Tickr tools to read and update the organization data of the access token. ' +
             'Call list-projects to find a project id, list-members to find a user id, ' +
             'list-open-issues or search-issues to find issues, get-issue to read one issue, ' +
             'get-issue-history, list-comments and list-subtasks to read its history, comments ' +
-            'and subtasks, and get-metrics to read a metrics summary.',
+            'and subtasks, and get-metrics to read a metrics summary. ' +
+            'create-issue, add-comment and change-issue-status change data: each one asks the ' +
+            'user to confirm before writing and follows the role and project permissions of the token. ' +
+            'Read the resource tickr://projects/{id} to get one project as JSON, and use the prompt ' +
+            'draft-issue-reply to draft a comment reply to an issue.',
           auth: {
-            verifier: new TickrTokenVerifier(jwt, prisma, resource),
+            verifier: new TickrTokenVerifier(jwt, prisma, resource, issuer),
             resource,
             authorizationServers,
+            scopesSupported: ['mcp'],
+            resourceName: 'Tickr MCP',
           },
         };
       },
@@ -72,7 +82,10 @@ function list(value: string | undefined): string[] {
     MembersMcpTools,
     MetricsMcpTools,
     ProjectsMcpTools,
+    PromptsMcpTools,
+    ResourcesMcpTools,
     SubtasksMcpTools,
+    WriteMcpTools,
   ],
 })
 export class McpServerModule {}
