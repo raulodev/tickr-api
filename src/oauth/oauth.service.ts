@@ -9,16 +9,17 @@ import {
   resolveOAuthConsentUrl,
   resolveOAuthIssuer,
 } from '../mcp/mcp-settings.js';
+import { CimdService } from './cimd.service.js';
+import {
+  OAUTH_SCOPE,
+  SUPPORTED_CLIENT_AUTH_METHODS,
+  SUPPORTED_GRANT_TYPES,
+  SUPPORTED_RESPONSE_TYPES,
+  SUPPORTED_SCOPES,
+  isAllowedRedirectUri,
+} from './oauth-utils.js';
 
-export const OAUTH_SCOPE = 'mcp';
-const SUPPORTED_SCOPES = [OAUTH_SCOPE];
-const SUPPORTED_GRANT_TYPES = ['authorization_code', 'refresh_token'];
-const SUPPORTED_RESPONSE_TYPES = ['code'];
-const SUPPORTED_CLIENT_AUTH_METHODS = [
-  'none',
-  'client_secret_post',
-  'client_secret_basic',
-];
+export { OAUTH_SCOPE };
 const CODE_TTL_MS = 5 * 60 * 1000;
 const DEFAULT_REFRESH_TTL_DAYS = 30;
 const DEFAULT_ACCESS_TTL_SECONDS = 3600;
@@ -62,6 +63,7 @@ export class OAuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly cimd: CimdService,
     config: ConfigService,
   ) {
     this.issuer = resolveOAuthIssuer(config);
@@ -101,6 +103,7 @@ export class OAuthService {
       token_endpoint_auth_methods_supported: SUPPORTED_CLIENT_AUTH_METHODS,
       code_challenge_methods_supported: ['S256'],
       authorization_response_iss_parameter_supported: true,
+      client_id_metadata_document_supported: true,
     };
   }
 
@@ -143,6 +146,7 @@ export class OAuthService {
     return {
       clientId: client.id,
       clientName: client.name,
+      clientHost: this.clientHost(client.id),
       redirectUri,
       scope: parsed.params.scope,
       scopes: parsed.params.scope.split(' '),
@@ -235,7 +239,7 @@ export class OAuthService {
       );
     }
     for (const uri of redirectUris) {
-      if (!this.isAllowedRedirectUri(uri)) {
+      if (!isAllowedRedirectUri(uri)) {
         throw this.oauthError(
           400,
           'invalid_redirect_uri',
@@ -605,9 +609,7 @@ export class OAuthService {
         'client_id and redirect_uri are required',
       );
     }
-    const client = await this.prisma.oAuthClient.findUnique({
-      where: { id: clientId },
-    });
+    const client = await this.resolveClient(clientId);
     if (!client) {
       throw this.oauthError(400, 'invalid_request', 'Unknown client_id');
     }
@@ -752,20 +754,60 @@ export class OAuthService {
     if (!clientId) {
       throw this.oauthError(400, 'invalid_request', 'client_id is required');
     }
-    const client = await this.prisma.oAuthClient.findUnique({
-      where: { id: clientId },
-    });
+    const client = await this.resolveClient(clientId);
     if (!client) {
       throw this.oauthError(401, 'invalid_client', 'Unknown client');
     }
     return { client, secret };
   }
 
+  /**
+   * Finds a registered client, or fetches and stores the metadata document of
+   * a URL client_id (CIMD).
+   */
+  private async resolveClient(
+    clientId: string,
+  ): Promise<OAuthClientRecord | null> {
+    const metadata = await this.cimd.resolve(clientId);
+    if (!metadata) {
+      return this.prisma.oAuthClient.findUnique({ where: { id: clientId } });
+    }
+    const data = {
+      name: metadata.clientName,
+      redirectUris: metadata.redirectUris,
+      grantTypes: metadata.grantTypes,
+      responseTypes: metadata.responseTypes,
+      tokenEndpointAuthMethod: metadata.tokenEndpointAuthMethod,
+      scopes: metadata.scopes,
+      clientSecretHash: null,
+    };
+    return this.prisma.oAuthClient.upsert({
+      where: { id: metadata.clientId },
+      create: { id: metadata.clientId, ...data },
+      update: data,
+    });
+  }
+
+  private clientHost(clientId: string): string | null {
+    if (!this.cimd.isUrlClientId(clientId)) return null;
+    try {
+      return new URL(clientId).host;
+    } catch {
+      return null;
+    }
+  }
+
   private assertClientAuthenticated(
     client: OAuthClientRecord,
     secret: string | undefined,
   ) {
-    if (client.tokenEndpointAuthMethod === 'none') return;
+    if (client.tokenEndpointAuthMethod === 'none') {
+      // Public clients, including CIMD clients, must not send a secret.
+      if (secret !== undefined) {
+        throw this.oauthError(401, 'invalid_client', 'Client authentication failed');
+      }
+      return;
+    }
     if (
       !secret ||
       !client.clientSecretHash ||
@@ -796,25 +838,6 @@ export class OAuthService {
     } catch {
       return value;
     }
-  }
-
-  private isAllowedRedirectUri(value: string): boolean {
-    if (typeof value !== 'string' || value.length > 2048) return false;
-    let url: URL;
-    try {
-      url = new URL(value);
-    } catch {
-      return false;
-    }
-    if (url.hash) return false;
-    if (url.protocol === 'https:') return true;
-    if (url.protocol === 'http:') {
-      return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-    }
-    // Private-use schemes of desktop and CLI clients (RFC 8252).
-    return !['javascript:', 'data:', 'file:', 'blob:', 'about:', 'vbscript:'].includes(
-      url.protocol,
-    );
   }
 
   private parseStringArray(

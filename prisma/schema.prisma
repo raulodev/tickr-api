@@ -273,7 +273,9 @@ model McpToken {
   @@index([tenantId])
 }
 
-// OAuth 2.1 client registered through dynamic client registration (RFC 7591).
+// OAuth 2.1 client registered through dynamic registration (RFC 7591) or
+// resolved from a Client ID Metadata Document (CIMD). CIMD clients use their
+// metadata URL as id.
 model OAuthClient {
   id                      String                    @id @default(uuid())
   name                    String

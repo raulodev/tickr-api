@@ -564,6 +564,59 @@ describe('MCP server (e2e)', () => {
     }
   });
 
+  it('uses confirm: true when the client does not support elicitation', async () => {
+    const { token, projectId } = await setup();
+    const client = await connectMcpClient(app, { token });
+    try {
+      const pending = await client.callTool({
+        name: 'create-issue',
+        arguments: { projectId, title: 'Without elicitation' },
+      });
+      expect(pending.isError).toBe(true);
+      expect(
+        (pending.content as { type: string; text: string }[])[0].text,
+      ).toContain('confirm to true');
+      expect(await prisma.issue.count({ where: { projectId } })).toBe(3);
+
+      const created = await client.callTool({
+        name: 'create-issue',
+        arguments: { projectId, title: 'Without elicitation', confirm: true },
+      });
+      expect(created.isError).toBeFalsy();
+      const body = JSON.parse(
+        (created.content as { type: string; text: string }[])[0].text,
+      );
+      expect(body).toMatchObject({ key: 'MCP-4', title: 'Without elicitation' });
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('uses confirm: true with a legacy protocol client', async () => {
+    const { token, projectId } = await setup();
+    const client = await connectMcpClient(app, { token, era: 'legacy' });
+    try {
+      const pending = await client.callTool({
+        name: 'create-issue',
+        arguments: { projectId, title: 'Legacy client' },
+      });
+      expect(pending.isError).toBe(true);
+      expect(await prisma.issue.count({ where: { projectId } })).toBe(3);
+
+      const created = await client.callTool({
+        name: 'create-issue',
+        arguments: { projectId, title: 'Legacy client', confirm: true },
+      });
+      expect(created.isError).toBeFalsy();
+      const body = JSON.parse(
+        (created.content as { type: string; text: string }[])[0].text,
+      );
+      expect(body).toMatchObject({ key: 'MCP-4', title: 'Legacy client' });
+    } finally {
+      await client.close();
+    }
+  });
+
   it('adds a comment and changes the status after confirmation', async () => {
     const { token, projectId } = await setup();
     const issue = await prisma.issue.findFirstOrThrow({
