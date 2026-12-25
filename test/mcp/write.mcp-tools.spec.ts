@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { McpContext } from '@nestjs/mcp';
+import { CLIENT_CAPABILITIES_META_KEY } from '@modelcontextprotocol/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommentService } from '../../src/comment/comment.service.js';
 import {
@@ -30,10 +31,19 @@ describe('WriteMcpTools', () => {
   const ctx = (
     authUser: unknown = user,
     inputResponses?: Record<string, unknown>,
+    capabilities: Record<string, unknown> | undefined = { elicitation: {} },
   ) =>
     ({
       authInfo: { extra: { user: authUser } },
-      server: { mcpReq: { inputResponses } },
+      server: {
+        mcpReq: {
+          inputResponses,
+          envelope:
+            capabilities === undefined
+              ? undefined
+              : { [CLIENT_CAPABILITIES_META_KEY]: capabilities },
+        },
+      },
     }) as unknown as McpContext;
 
   const accepted = {
@@ -104,6 +114,69 @@ describe('WriteMcpTools', () => {
 
     expect(result).toMatchObject({ isError: true });
     expect(issues.create).not.toHaveBeenCalled();
+  });
+
+  it('requires confirm: true when the client does not support elicitation', async () => {
+    const pending = await tools.createIssue(
+      { projectId: 'project-1', title: 'New issue' },
+      ctx(user, undefined, {}),
+    );
+    expect(pending).toMatchObject({
+      isError: true,
+      content: [{ type: 'text', text: expect.stringContaining('confirm to true') }],
+    });
+    expect(issues.create).not.toHaveBeenCalled();
+
+    const notConfirmed = await tools.createIssue(
+      { projectId: 'project-1', title: 'New issue', confirm: false },
+      ctx(user, undefined, {}),
+    );
+    expect(notConfirmed).toMatchObject({ isError: true });
+    expect(issues.create).not.toHaveBeenCalled();
+
+    const created = { id: 'issue-1', key: 'TKR-4' };
+    issues.create.mockResolvedValue(created);
+    const result = await tools.createIssue(
+      { projectId: 'project-1', title: 'New issue', confirm: true },
+      ctx(user, undefined, {}),
+    );
+    expect(result).toBe(created);
+    expect(issues.create).toHaveBeenCalledWith(user, {
+      projectId: 'project-1',
+      title: 'New issue',
+    });
+  });
+
+  it('requires confirm: true for comments and status changes without elicitation', async () => {
+    const commentPending = await tools.addComment(
+      { issueId: 'issue-1', body: 'Looks good' },
+      ctx(user, undefined, {}),
+    );
+    expect(commentPending).toMatchObject({ isError: true });
+    const statusPending = await tools.changeIssueStatus(
+      { issueId: 'issue-1', status: IssueStatus.DONE },
+      ctx(user, undefined, { elicitation: { url: {} } }),
+    );
+    expect(statusPending).toMatchObject({ isError: true });
+    expect(comments.create).not.toHaveBeenCalled();
+    expect(issues.update).not.toHaveBeenCalled();
+
+    comments.create.mockResolvedValue({ id: 'comment-1' });
+    issues.update.mockResolvedValue({ id: 'issue-1', status: IssueStatus.DONE });
+    await tools.addComment(
+      { issueId: 'issue-1', body: 'Looks good', confirm: true },
+      ctx(user, undefined, {}),
+    );
+    await tools.changeIssueStatus(
+      { issueId: 'issue-1', status: IssueStatus.DONE, confirm: true },
+      ctx(user, undefined, {}),
+    );
+    expect(comments.create).toHaveBeenCalledWith(user, 'issue-1', {
+      body: 'Looks good',
+    });
+    expect(issues.update).toHaveBeenCalledWith(user, 'issue-1', {
+      status: IssueStatus.DONE,
+    });
   });
 
   it('checks project access before asking for confirmation', async () => {

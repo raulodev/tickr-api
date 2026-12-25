@@ -123,8 +123,9 @@ Do not commit `.env` or real database credentials. CORS remains disabled when
   `add-comment` and `change-issue-status` ask the user to confirm and follow
   the role and project permissions of the token. It also exposes the resource
   template `tickr://projects/{id}` and the prompt `draft-issue-reply`. MCP clients
-  can also connect with OAuth 2.1: dynamic client registration, PKCE, resource
-  indicators and rotating refresh tokens are served at `/.well-known/oauth-authorization-server`
+  can also connect with OAuth 2.1: dynamic client registration or a Client ID
+  Metadata Document (CIMD), PKCE, resource indicators and rotating refresh
+  tokens are served at `/.well-known/oauth-authorization-server`
   and `/oauth/*` (see `docs/mcp-server-plan.md`).
 
 ## Authentication

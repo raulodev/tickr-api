@@ -16,10 +16,12 @@ import { AppModule } from '../../src/app.module.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { setupApp } from '../../src/setup-app.js';
 
-const { getProvider, isCredentialsValid } = vi.hoisted(() => {
+const { getProvider, isCredentialsValid, lookup } = vi.hoisted(() => {
   const isCredentialsValid = vi.fn();
+  const lookup = vi.fn();
   return {
     isCredentialsValid,
+    lookup,
     getProvider: vi.fn(() => ({ isCredentialsValid })),
   };
 });
@@ -27,6 +29,8 @@ const { getProvider, isCredentialsValid } = vi.hoisted(() => {
 vi.mock('../../src/auth/providers/auth-provider.factory.js', () => ({
   AuthProviderFactory: { getProvider },
 }));
+
+vi.mock('node:dns/promises', () => ({ lookup }));
 
 const RESOURCE = 'http://localhost:3000/mcp';
 const ISSUER = 'http://localhost:3000';
@@ -41,6 +45,7 @@ function pkce() {
 describe('OAuth 2.1 authorization server (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
+  const fetchMock = vi.fn();
 
   const api = () => request(app.getHttpServer());
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -76,6 +81,8 @@ describe('OAuth 2.1 authorization server (e2e)', () => {
     vi.resetAllMocks();
     getProvider.mockReturnValue({ isCredentialsValid });
     isCredentialsValid.mockResolvedValue(true);
+    lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+    vi.stubGlobal('fetch', fetchMock);
     await prisma.oAuthRefreshToken.deleteMany();
     await prisma.oAuthAuthorizationCode.deleteMany();
     await prisma.oAuthClient.deleteMany();
@@ -88,6 +95,7 @@ describe('OAuth 2.1 authorization server (e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    vi.unstubAllGlobals();
   });
 
   const registerClient = async (
@@ -178,6 +186,7 @@ describe('OAuth 2.1 authorization server (e2e)', () => {
       ],
       code_challenge_methods_supported: ['S256'],
       authorization_response_iss_parameter_supported: true,
+      client_id_metadata_document_supported: true,
     });
 
     const openid = await api()
@@ -219,6 +228,154 @@ describe('OAuth 2.1 authorization server (e2e)', () => {
     expect(location.searchParams.get('client_id')).toBe(client.client_id);
     expect(location.searchParams.get('code_challenge')).toBe(challenge);
     expect(location.searchParams.get('resource')).toBe(RESOURCE);
+  });
+
+  it('accepts a CIMD client_id without dynamic registration', async () => {
+    const clientId = 'https://client.example.com/oauth/client.json';
+    const document = {
+      client_id: clientId,
+      client_name: 'CIMD MCP client',
+      redirect_uris: [REDIRECT_URI],
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+      scope: 'mcp',
+    };
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify(document), {
+        headers: {
+          'content-type': 'application/json',
+          'cache-control': 'max-age=300',
+        },
+      }),
+    );
+
+    const token = await loginUser('admin@test.com');
+    const { verifier, challenge } = pkce();
+    const body = authorizeParams(clientId, challenge);
+
+    const described = await api()
+      .get('/api/oauth/authorize')
+      .query(body)
+      .set(bearer(token))
+      .expect(200);
+    expect(described.body).toMatchObject({
+      clientId,
+      clientName: 'CIMD MCP client',
+      clientHost: 'client.example.com',
+      redirectUri: REDIRECT_URI,
+      scope: 'mcp',
+      resource: RESOURCE,
+    });
+
+    const decision = await api()
+      .post('/api/oauth/authorize')
+      .set(bearer(token))
+      .send({ ...body, decision: 'approve' })
+      .expect(200);
+    const redirect = new URL(decision.body.redirectTo as string);
+    const code = redirect.searchParams.get('code') as string;
+    expect(code).toBeTruthy();
+    expect(redirect.searchParams.get('iss')).toBe(ISSUER);
+
+    const tokenResponse = await api()
+      .post('/oauth/token')
+      .send({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: REDIRECT_URI,
+        client_id: clientId,
+        code_verifier: verifier,
+        resource: RESOURCE,
+      })
+      .expect(200);
+    expect(tokenResponse.body.access_token).toBeTruthy();
+    expect(tokenResponse.body.refresh_token).toBeTruthy();
+
+    // The metadata document is cached across authorization and token requests.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const stored = await prisma.oAuthClient.findUnique({
+      where: { id: clientId },
+    });
+    expect(stored).toMatchObject({
+      name: 'CIMD MCP client',
+      tokenEndpointAuthMethod: 'none',
+    });
+  });
+
+  it('rejects invalid CIMD metadata and secrets from a public CIMD client', async () => {
+    const clientId = 'https://client.example.com/oauth/invalid.json';
+    const document = {
+      client_id: clientId,
+      client_name: 'CIMD MCP client',
+      redirect_uris: [REDIRECT_URI],
+      grant_types: ['authorization_code'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    };
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      });
+    const { verifier, challenge } = pkce();
+
+    fetchMock.mockResolvedValueOnce(
+      json({ ...document, client_id: 'https://client.example.com/other.json' }),
+    );
+    const mismatch = await api()
+      .get('/oauth/authorize')
+      .query(authorizeParams(clientId, challenge))
+      .expect(400);
+    expect(mismatch.body.error).toBe('invalid_client');
+
+    await api()
+      .get('/oauth/authorize')
+      .query(authorizeParams('http://client.example.com/oauth/client.json', challenge))
+      .expect(400);
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await api()
+      .get('/oauth/authorize')
+      .query(authorizeParams(clientId, challenge))
+      .expect(503);
+
+    const token = await loginUser('admin@test.com');
+    fetchMock.mockResolvedValueOnce(json(document));
+    const body = authorizeParams(clientId, challenge);
+    const decision = await api()
+      .post('/api/oauth/authorize')
+      .set(bearer(token))
+      .send({ ...body, decision: 'approve' })
+      .expect(200);
+    const code = new URL(decision.body.redirectTo as string).searchParams.get(
+      'code',
+    ) as string;
+
+    await api()
+      .post('/oauth/token')
+      .send({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: REDIRECT_URI,
+        client_id: clientId,
+        client_secret: 'unexpected-secret',
+        code_verifier: verifier,
+        resource: RESOURCE,
+      })
+      .expect(401);
+
+    await api()
+      .post('/oauth/token')
+      .send({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: REDIRECT_URI,
+        client_id: clientId,
+        code_verifier: verifier,
+        resource: RESOURCE,
+      })
+      .expect(200);
   });
 
   it('rejects invalid registration metadata', async () => {

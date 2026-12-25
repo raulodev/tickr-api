@@ -63,6 +63,7 @@ function list(value: string | undefined): string[] {
             'and subtasks, and get-metrics to read a metrics summary. ' +
             'create-issue, add-comment and change-issue-status change data: each one asks the ' +
             'user to confirm before writing and follows the role and project permissions of the token. ' +
+            'If the client does not support MCP elicitation, ask the user to confirm and call the tool again with confirm: true. ' +
             'Read the resource tickr://projects/{id} to get one project as JSON, and use the prompt ' +
             'draft-issue-reply to draft a comment reply to an issue.',
           auth: {

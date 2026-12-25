@@ -20,6 +20,14 @@ const issueIdField = z
     'The issue id (UUID) inside the current organization, returned by list-open-issues or search-issues',
   );
 
+const confirmField = z
+  .boolean()
+  .optional()
+  .describe(
+    'Set to true only after the user confirms this action in the conversation. ' +
+      'Required when the client does not support MCP elicitation; ignored when the server can ask directly',
+  );
+
 export const createIssueSchema = z.object({
   projectId: z
     .uuid()
@@ -50,6 +58,7 @@ export const createIssueSchema = z.object({
     .uuid()
     .optional()
     .describe('Optional user id (UUID) of the assignee, from list-members'),
+  confirm: confirmField,
 });
 
 export const addCommentSchema = z.object({
@@ -60,6 +69,7 @@ export const addCommentSchema = z.object({
     .min(1)
     .max(5000)
     .describe('Comment text, from 1 to 5000 characters'),
+  confirm: confirmField,
 });
 
 export const changeIssueStatusSchema = z.object({
@@ -67,6 +77,7 @@ export const changeIssueStatusSchema = z.object({
   status: z
     .enum(IssueStatus)
     .describe('New status: OPEN, IN_PROGRESS, TO_VERIFY or DONE'),
+  confirm: confirmField,
 });
 
 @Injectable()
@@ -83,6 +94,7 @@ export class WriteMcpTools {
     description:
       'Create an issue in one project of the organization of the access token. ' +
       'The user must confirm the action before the issue is created. ' +
+      'If the client does not support MCP elicitation, ask the user to confirm and call again with confirm: true. ' +
       'Administrators can create issues in every project; members only in assigned projects. ' +
       'Returns the created issue, including its key and id.',
     inputSchema: createIssueSchema,
@@ -100,11 +112,13 @@ export class WriteMcpTools {
       priority?: IssuePriority;
       labels?: IssueLabel[];
       assigneeId?: string;
+      confirm?: boolean;
     },
     ctx: McpContext,
   ) {
     const user = userFromContext(ctx);
     assertMcpWriteRole(user);
+    const { confirm, ...data } = input;
 
     return this.cls.run(async () => {
       this.cls.set('tenantId', user.tenantId);
@@ -114,10 +128,11 @@ export class WriteMcpTools {
       const pending = confirmAction(
         ctx,
         `Create issue "${input.title}" in project ${input.projectId}?`,
+        confirm,
       );
       if (pending) return pending;
 
-      return this.issues.create(user, input);
+      return this.issues.create(user, data);
     });
   }
 
@@ -126,6 +141,7 @@ export class WriteMcpTools {
     description:
       'Add a comment to an issue of the organization of the access token, as the token author. ' +
       'The user must confirm the action before the comment is created. ' +
+      'If the client does not support MCP elicitation, ask the user to confirm and call again with confirm: true. ' +
       'Administrators can comment on issues of every project; members only on assigned projects. ' +
       'Returns the created comment with its author.',
     inputSchema: addCommentSchema,
@@ -136,7 +152,7 @@ export class WriteMcpTools {
     },
   })
   addComment(
-    input: { issueId: string; body: string },
+    input: { issueId: string; body: string; confirm?: boolean },
     ctx: McpContext,
   ) {
     const user = userFromContext(ctx);
@@ -149,6 +165,7 @@ export class WriteMcpTools {
       const pending = confirmAction(
         ctx,
         `Add this comment to issue ${input.issueId}?\n\n${input.body}`,
+        input.confirm,
       );
       if (pending) return pending;
 
@@ -161,6 +178,7 @@ export class WriteMcpTools {
     description:
       'Change the status of one issue in the organization of the access token and record the change in its history. ' +
       'The user must confirm the action before the status changes. ' +
+      'If the client does not support MCP elicitation, ask the user to confirm and call again with confirm: true. ' +
       'Administrators can change issues of every project; members only issues of assigned projects. ' +
       'Returns the updated issue.',
     inputSchema: changeIssueStatusSchema,
@@ -171,7 +189,7 @@ export class WriteMcpTools {
     },
   })
   changeIssueStatus(
-    input: { issueId: string; status: IssueStatus },
+    input: { issueId: string; status: IssueStatus; confirm?: boolean },
     ctx: McpContext,
   ) {
     const user = userFromContext(ctx);
@@ -184,6 +202,7 @@ export class WriteMcpTools {
       const pending = confirmAction(
         ctx,
         `Change the status of issue ${input.issueId} to ${input.status}?`,
+        input.confirm,
       );
       if (pending) return pending;
 
