@@ -297,6 +297,156 @@ describe('Projects (e2e)', () => {
     });
   });
 
+  describe('project readme', () => {
+    it('an admin reads, creates, updates and deletes the note of a project', async () => {
+      const { adminA } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+
+      const empty = await api()
+        .get(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .expect(200);
+      expect(empty.body).toEqual({ readme: null });
+
+      const created = await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .send({ readme: '# Tickr\n\nPrimera nota.' })
+        .expect(200);
+      expect(created.body).toEqual({ readme: '# Tickr\n\nPrimera nota.' });
+
+      const project = await api()
+        .get(`/api/projects/${id}`)
+        .set(bearer(adminA))
+        .expect(200);
+      expect(project.body.readme).toBe('# Tickr\n\nPrimera nota.');
+
+      const updated = await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .send({ readme: '## Actualizada' })
+        .expect(200);
+      expect(updated.body).toEqual({ readme: '## Actualizada' });
+
+      await api()
+        .delete(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .expect(204);
+      const afterDelete = await api()
+        .get(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .expect(200);
+      expect(afterDelete.body).toEqual({ readme: null });
+    });
+
+    it('the list omits the readme to keep it light', async () => {
+      const { adminA } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+      await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .send({ readme: '# Nota' })
+        .expect(200);
+
+      const list = await api()
+        .get('/api/projects')
+        .set(bearer(adminA))
+        .expect(200);
+      expect(list.body.data[0].readme).toBeUndefined();
+    });
+
+    it('a member with access to the project can manage the note', async () => {
+      const { adminA, memberA, memberAId } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+      await api()
+        .put(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(adminA))
+        .send({ projectIds: [id] })
+        .expect(200);
+
+      await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(memberA))
+        .send({ readme: '# Nota del miembro' })
+        .expect(200);
+      const read = await api()
+        .get(`/api/projects/${id}/readme`)
+        .set(bearer(memberA))
+        .expect(200);
+      expect(read.body).toEqual({ readme: '# Nota del miembro' });
+
+      await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(memberA))
+        .send({ readme: '# Editada por el miembro' })
+        .expect(200);
+      await api()
+        .delete(`/api/projects/${id}/readme`)
+        .set(bearer(memberA))
+        .expect(204);
+      const project = await api()
+        .get(`/api/projects/${id}`)
+        .set(bearer(memberA))
+        .expect(200);
+      expect(project.body.readme).toBeNull();
+    });
+
+    it('a member without access to the project gets 404 on the note endpoints', async () => {
+      const { adminA, memberA } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+      await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .send({ readme: '# Privada' })
+        .expect(200);
+
+      await api()
+        .get(`/api/projects/${id}/readme`)
+        .set(bearer(memberA))
+        .expect(404);
+      await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(memberA))
+        .send({ readme: '# Hack' })
+        .expect(404);
+      await api()
+        .delete(`/api/projects/${id}/readme`)
+        .set(bearer(memberA))
+        .expect(404);
+
+      const project = await api()
+        .get(`/api/projects/${id}`)
+        .set(bearer(adminA))
+        .expect(200);
+      expect(project.body.readme).toBe('# Privada');
+    });
+
+    it('validates the note body and translates the errors', async () => {
+      const { adminA } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+
+      await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .send({ readme: 123 })
+        .expect(400);
+
+      const res = await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .set('Accept-Language', 'es')
+        .send({ readme: 123 })
+        .expect(400);
+      expect(JSON.stringify(res.body)).toContain('La nota debe ser texto');
+
+      await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .send({})
+        .expect(400);
+    });
+  });
+
   describe('isolation between organizations', () => {
     it('another organization cannot see, edit or delete the project', async () => {
       const { adminA, adminB } = await setup();
@@ -318,6 +468,33 @@ describe('Projects (e2e)', () => {
 
       const intact = await prisma.project.findUniqueOrThrow({ where: { id } });
       expect(intact.name).toBe('Tickr');
+    });
+
+    it('another organization cannot read, edit or delete the project note', async () => {
+      const { adminA, adminB } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+      await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(adminA))
+        .send({ readme: '# Privada' })
+        .expect(200);
+
+      await api()
+        .get(`/api/projects/${id}/readme`)
+        .set(bearer(adminB))
+        .expect(404);
+      await api()
+        .put(`/api/projects/${id}/readme`)
+        .set(bearer(adminB))
+        .send({ readme: '# Hack' })
+        .expect(404);
+      await api()
+        .delete(`/api/projects/${id}/readme`)
+        .set(bearer(adminB))
+        .expect(404);
+
+      const intact = await prisma.project.findUniqueOrThrow({ where: { id } });
+      expect(intact.readme).toBe('# Privada');
     });
 
     it('a foreign id responds the same as a missing one (it does not reveal that it exists)', async () => {

@@ -11,6 +11,8 @@
   "PROJECT_NAME_MIN_LENGTH": "El nombre del proyecto debe tener al menos {constraints.0} caracteres",
   "PROJECT_NAME_MAX_LENGTH": "El nombre del proyecto no puede superar los {constraints.0} caracteres",
   "PROJECT_KEY_INVALID": "La clave debe tener de 2 a 10 caracteres: letras mayúsculas y dígitos, empezando por una letra",
+  "PROJECT_README_INVALID": "La nota debe ser texto",
+  "PROJECT_README_MAX_LENGTH": "La nota no puede superar los {constraints.0} caracteres",
   "PAGE_INVALID": "La página debe ser un número entero mayor que 0",
   "LIMIT_INVALID": "El límite debe ser un número entero entre 1 y 100",
   "ID_INVALID": "El identificador no es válido",

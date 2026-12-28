@@ -13,6 +13,9 @@ export class ProjectResponseDto {
   @ApiProperty()
   key!: string;
 
+  @ApiProperty({ type: String, nullable: true, required: false })
+  readme?: string | null;
+
   @ApiProperty()
   createdAt!: Date;
 

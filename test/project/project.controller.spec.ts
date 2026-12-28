@@ -23,6 +23,9 @@ describe('ProjectController', () => {
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    findReadme: vi.fn(),
+    updateReadme: vi.fn(),
+    removeReadme: vi.fn(),
   };
 
   const user = { sub: 'user-1', tenantId: 'tenant-1', role: Role.ADMIN };
@@ -99,6 +102,38 @@ describe('ProjectController', () => {
       expect(projects.remove).toHaveBeenCalledWith('project-1');
     });
 
+    it('findReadme passes the user and the id', async () => {
+      projects.findReadme.mockResolvedValue({ readme: '# Nota' });
+
+      const result = await controller.findReadme(user, 'project-1');
+
+      expect(projects.findReadme).toHaveBeenCalledWith(user, 'project-1');
+      expect(result).toEqual({ readme: '# Nota' });
+    });
+
+    it('updateReadme passes the user, the id and the note', async () => {
+      const dto = { readme: '# Nota' };
+      projects.updateReadme.mockResolvedValue(dto);
+
+      const result = await controller.updateReadme(user, 'project-1', dto);
+
+      expect(projects.updateReadme).toHaveBeenCalledWith(
+        user,
+        'project-1',
+        dto,
+      );
+      expect(result).toEqual(dto);
+    });
+
+    it('removeReadme passes the user and the id', async () => {
+      projects.removeReadme.mockResolvedValue(undefined);
+
+      await expect(
+        controller.removeReadme(user, 'project-1'),
+      ).resolves.toBeUndefined();
+      expect(projects.removeReadme).toHaveBeenCalledWith(user, 'project-1');
+    });
+
     it('propagates service errors without transforming them', async () => {
       const error = new Error('fallo');
       projects.findOne.mockRejectedValue(error);
@@ -118,7 +153,13 @@ describe('ProjectController', () => {
       },
     );
 
-    it.each(['list', 'findOne'] as const)(
+    it.each([
+      'list',
+      'findOne',
+      'findReadme',
+      'updateReadme',
+      'removeReadme',
+    ] as const)(
       '%s is open to any member',
       (handler) => {
         expect(rolesOf(handler)).toBeUndefined();

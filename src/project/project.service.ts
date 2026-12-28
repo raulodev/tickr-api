@@ -14,6 +14,7 @@ import { PaginationQueryDto } from '../common/pagination-query.dto.js';
 import { t } from '../i18n/t.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
+import { UpdateProjectReadmeDto } from './dto/update-project-readme.dto.js';
 
 @Injectable()
 export class ProjectService {
@@ -28,6 +29,8 @@ export class ProjectService {
     const [data, total] = await Promise.all([
       this.db.project.findMany({
         where,
+        // The readme can hold base64 images: do not send it in the list.
+        omit: { readme: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
@@ -70,6 +73,36 @@ export class ProjectService {
   async remove(id: string) {
     await this.getOrFail(id);
     await this.db.project.delete({ where: { id } });
+  }
+
+  async findReadme(user: AuthUser, id: string) {
+    const project = await this.getAccessibleOrFail(user, id);
+    return { readme: project.readme ?? null };
+  }
+
+  async updateReadme(user: AuthUser, id: string, dto: UpdateProjectReadmeDto) {
+    await this.getAccessibleOrFail(user, id);
+    const project = await this.db.project.update({
+      where: { id },
+      data: { readme: dto.readme },
+      select: { readme: true },
+    });
+    return { readme: project.readme ?? null };
+  }
+
+  async removeReadme(user: AuthUser, id: string) {
+    await this.getAccessibleOrFail(user, id);
+    await this.db.project.update({
+      where: { id },
+      data: { readme: null },
+      select: { id: true },
+    });
+  }
+
+  private async getAccessibleOrFail(user: AuthUser, id: string) {
+    const project = await this.getOrFail(id);
+    await this.access.assertProjectAccess(user, id);
+    return project;
   }
 
   private async getOrFail(id: string) {
