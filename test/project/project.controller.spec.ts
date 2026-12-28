@@ -23,6 +23,8 @@ describe('ProjectController', () => {
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    archive: vi.fn(),
+    unarchive: vi.fn(),
     findReadme: vi.fn(),
     updateReadme: vi.fn(),
     removeReadme: vi.fn(),
@@ -102,6 +104,26 @@ describe('ProjectController', () => {
       expect(projects.remove).toHaveBeenCalledWith('project-1');
     });
 
+    it('archive passes the id and returns the archived project', async () => {
+      const archived = { ...project, archivedAt: new Date('2026-12-28') };
+      projects.archive.mockResolvedValue(archived);
+
+      const result = await controller.archive('project-1');
+
+      expect(projects.archive).toHaveBeenCalledWith('project-1');
+      expect(result).toEqual(archived);
+    });
+
+    it('unarchive passes the id and returns the restored project', async () => {
+      const restored = { ...project, archivedAt: null };
+      projects.unarchive.mockResolvedValue(restored);
+
+      const result = await controller.unarchive('project-1');
+
+      expect(projects.unarchive).toHaveBeenCalledWith('project-1');
+      expect(result).toEqual(restored);
+    });
+
     it('findReadme passes the user and the id', async () => {
       projects.findReadme.mockResolvedValue({ readme: '# Nota' });
 
@@ -146,7 +168,7 @@ describe('ProjectController', () => {
     const rolesOf = (handler: keyof ProjectController) =>
       Reflect.getMetadata(ROLES_KEY, ProjectController.prototype[handler]);
 
-    it.each(['create', 'update', 'remove'] as const)(
+    it.each(['create', 'update', 'remove', 'archive', 'unarchive'] as const)(
       '%s requires the ADMIN role',
       (handler) => {
         expect(rolesOf(handler)).toEqual([Role.ADMIN]);

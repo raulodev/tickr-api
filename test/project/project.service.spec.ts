@@ -82,13 +82,15 @@ describe('ProjectService', () => {
       const result = await service.list(user, { page: 3, limit: 10 });
 
       expect(db.project.findMany).toHaveBeenCalledWith({
-        where: {},
+        where: { archivedAt: null },
         omit: { readme: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: 20,
         take: 10,
       });
-      expect(db.project.count).toHaveBeenCalledWith({ where: {} });
+      expect(db.project.count).toHaveBeenCalledWith({
+        where: { archivedAt: null },
+      });
       expect(result).toEqual({
         data: [project],
         meta: { total: 25, page: 3, limit: 10 },
@@ -108,6 +110,32 @@ describe('ProjectService', () => {
         data: [],
         meta: { total: 0, page: 1, limit: 20 },
       });
+    });
+
+    it('includes archived projects only when requested', async () => {
+      db.project.findMany.mockResolvedValue([]);
+      db.project.count.mockResolvedValue(0);
+
+      await service.list(user, { page: 1, limit: 20, includeArchived: true });
+
+      expect(db.project.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: {} }),
+      );
+      expect(db.project.count).toHaveBeenCalledWith({ where: {} });
+    });
+
+    it('keeps the archived filter with the accessible projects of a member', async () => {
+      access.accessibleProjectIds.mockResolvedValue(['project-1']);
+      db.project.findMany.mockResolvedValue([]);
+      db.project.count.mockResolvedValue(0);
+
+      await service.list(user, { page: 1, limit: 20 });
+
+      expect(db.project.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: { in: ['project-1'] }, archivedAt: null },
+        }),
+      );
     });
   });
 
@@ -229,6 +257,52 @@ describe('ProjectService', () => {
         NotFoundException,
       );
       expect(db.project.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('archive', () => {
+    it('archives an existing project and omits the readme', async () => {
+      db.project.findUnique.mockResolvedValue(project);
+      const archived = { ...project, archivedAt: new Date('2026-12-28') };
+      db.project.update.mockResolvedValue(archived);
+
+      const result = await service.archive('project-1');
+
+      expect(db.project.update).toHaveBeenCalledWith({
+        where: { id: 'project-1' },
+        data: { archivedAt: expect.any(Date) },
+        omit: { readme: true },
+      });
+      expect(result).toEqual(archived);
+    });
+
+    it('unarchives an existing project', async () => {
+      db.project.findUnique.mockResolvedValue({
+        ...project,
+        archivedAt: new Date('2026-12-28'),
+      });
+      db.project.update.mockResolvedValue({ ...project, archivedAt: null });
+
+      const result = await service.unarchive('project-1');
+
+      expect(db.project.update).toHaveBeenCalledWith({
+        where: { id: 'project-1' },
+        data: { archivedAt: null },
+        omit: { readme: true },
+      });
+      expect(result.archivedAt).toBeNull();
+    });
+
+    it('throws NotFoundException and does not write when the project does not exist', async () => {
+      db.project.findUnique.mockResolvedValue(null);
+
+      await expect(service.archive('no-existe')).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(service.unarchive('no-existe')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(db.project.update).not.toHaveBeenCalled();
     });
   });
 

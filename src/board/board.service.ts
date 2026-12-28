@@ -194,7 +194,11 @@ export class BoardService {
   async listBoards(user: AuthUser) {
     const allowed = await this.access.accessibleProjectIds(user);
     const projects = await this.db.project.findMany({
-      where: allowed === null ? {} : { id: { in: allowed } },
+      where: {
+        // Archived projects are hidden from the default views.
+        archivedAt: null,
+        ...(allowed === null ? {} : { id: { in: allowed } }),
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       select: {
         id: true,

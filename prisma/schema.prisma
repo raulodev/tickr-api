@@ -88,8 +88,9 @@ model Project {
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   name      String
   key       String
-  readme    String?
-  createdAt DateTime @default(now())
+  readme     String?
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
 
   issueCounter Int             @default(0)
   issues       Issue[]

@@ -34,9 +34,28 @@ describe('ProjectsMcpTools', () => {
     const result = await tools.listProjects({ limit: 20 }, ctx());
 
     expect(result).toBe(response);
-    expect(projects.list).toHaveBeenCalledWith(user, { page: 1, limit: 20 });
+    expect(projects.list).toHaveBeenCalledWith(user, {
+      page: 1,
+      limit: 20,
+      includeArchived: false,
+    });
     expect(cls.run).toHaveBeenCalledTimes(1);
     expect(cls.set).toHaveBeenCalledWith('tenantId', 'tenant-1');
+  });
+
+  it('includes archived projects only when the caller asks for them', async () => {
+    projects.list.mockResolvedValue({
+      data: [],
+      meta: { total: 0, page: 1, limit: 20 },
+    });
+
+    await tools.listProjects({ limit: 20, includeArchived: true }, ctx());
+
+    expect(projects.list).toHaveBeenCalledWith(user, {
+      page: 1,
+      limit: 20,
+      includeArchived: true,
+    });
   });
 
   it('sets the tenant inside the CLS context before querying', async () => {
