@@ -13,6 +13,7 @@
   "PROJECT_KEY_INVALID": "La clave debe tener de 2 a 10 caracteres: letras mayúsculas y dígitos, empezando por una letra",
   "PROJECT_README_INVALID": "La nota debe ser texto",
   "PROJECT_README_MAX_LENGTH": "La nota no puede superar los {constraints.0} caracteres",
+  "INCLUDE_ARCHIVED_INVALID": "El valor de incluir archivados debe ser verdadero o falso",
   "PAGE_INVALID": "La página debe ser un número entero mayor que 0",
   "LIMIT_INVALID": "El límite debe ser un número entero entre 1 y 100",
   "ID_INVALID": "El identificador no es válido",

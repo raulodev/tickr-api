@@ -13,6 +13,10 @@ export const listProjectsSchema = z.object({
     .max(100)
     .default(20)
     .describe('Maximum number of projects to return, from 1 to 100. Defaults to 20'),
+  includeArchived: z
+    .boolean()
+    .default(false)
+    .describe('Include archived projects. Defaults to false'),
 });
 
 @Injectable()
@@ -27,17 +31,25 @@ export class ProjectsMcpTools {
     description:
       'List the projects of the organization of the access token that the user can access. ' +
       'Returns each project id (UUID), key, name and dates, newest first. ' +
+      'Archived projects are hidden unless includeArchived is true. ' +
       'Call this tool before list-open-issues to find the projectId.',
     inputSchema: listProjectsSchema,
     annotations: { readOnlyHint: true },
   })
-  listProjects({ limit }: { limit: number }, ctx: McpContext) {
+  listProjects(
+    { limit, includeArchived }: { limit: number; includeArchived?: boolean },
+    ctx: McpContext,
+  ) {
     const user = userFromContext(ctx);
 
     // Tool calls do not pass through AuthGuard: set the tenant for the scoped database client.
     return this.cls.run(() => {
       this.cls.set('tenantId', user.tenantId);
-      return this.projects.list(user, { page: 1, limit });
+      return this.projects.list(user, {
+        page: 1,
+        limit,
+        includeArchived: includeArchived ?? false,
+      });
     });
   }
 }

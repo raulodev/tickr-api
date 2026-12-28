@@ -30,9 +30,9 @@ import { Roles } from '../auth/roles.decorator.js';
 import { type AuthUser, CurrentUser } from '../auth/auth-user.js';
 import { ApiErrorResponseDto } from '../common/dto/api-error-response.dto.js';
 import { Role } from '../generated/prisma/client.js';
-import { PaginationQueryDto } from '../common/pagination-query.dto.js';
 import { ProjectService } from './project.service.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
+import { ListProjectsQueryDto } from './dto/list-projects-query.dto.js';
 import { ProjectListResponseDto } from './dto/project-list-response.dto.js';
 import { ProjectResponseDto } from './dto/project-response.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
@@ -50,7 +50,7 @@ export class ProjectController {
   @ApiOkResponse({ type: ProjectListResponseDto })
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
-  list(@CurrentUser() user: AuthUser, @Query() query: PaginationQueryDto) {
+  list(@CurrentUser() user: AuthUser, @Query() query: ListProjectsQueryDto) {
     return this.projects.list(user, query);
   }
 
@@ -101,6 +101,30 @@ export class ProjectController {
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.projects.remove(id);
+  }
+
+  @Post(':id/archive')
+  @Roles(Role.ADMIN)
+  @HttpCode(200)
+  @ApiOkResponse({ type: ProjectResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  archive(@Param('id', ParseUUIDPipe) id: string) {
+    return this.projects.archive(id);
+  }
+
+  @Delete(':id/archive')
+  @Roles(Role.ADMIN)
+  @HttpCode(200)
+  @ApiOkResponse({ type: ProjectResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  unarchive(@Param('id', ParseUUIDPipe) id: string) {
+    return this.projects.unarchive(id);
   }
 
   // The project note (README): any member with access to the project can manage it.

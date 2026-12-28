@@ -10,9 +10,9 @@ import {
   type ScopedPrismaClient,
 } from '../prisma/tenant-db.provider.js';
 import { ProjectAccessService } from './project-access.service.js';
-import { PaginationQueryDto } from '../common/pagination-query.dto.js';
 import { t } from '../i18n/t.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
+import { ListProjectsQueryDto } from './dto/list-projects-query.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
 import { UpdateProjectReadmeDto } from './dto/update-project-readme.dto.js';
 
@@ -23,9 +23,16 @@ export class ProjectService {
     private access: ProjectAccessService,
   ) {}
 
-  async list(user: AuthUser, { page, limit }: PaginationQueryDto) {
+  async list(
+    user: AuthUser,
+    { page, limit, includeArchived }: ListProjectsQueryDto,
+  ) {
     const allowed = await this.access.accessibleProjectIds(user);
-    const where = allowed === null ? {} : { id: { in: allowed } };
+    const where: Prisma.ProjectWhereInput = {
+      ...(allowed === null ? {} : { id: { in: allowed } }),
+      // Archived projects stay hidden unless the caller asks for them.
+      ...(includeArchived ? {} : { archivedAt: null }),
+    };
     const [data, total] = await Promise.all([
       this.db.project.findMany({
         where,
@@ -73,6 +80,24 @@ export class ProjectService {
   async remove(id: string) {
     await this.getOrFail(id);
     await this.db.project.delete({ where: { id } });
+  }
+
+  async archive(id: string) {
+    await this.getOrFail(id);
+    return this.db.project.update({
+      where: { id },
+      data: { archivedAt: new Date() },
+      omit: { readme: true },
+    });
+  }
+
+  async unarchive(id: string) {
+    await this.getOrFail(id);
+    return this.db.project.update({
+      where: { id },
+      data: { archivedAt: null },
+      omit: { readme: true },
+    });
   }
 
   async findReadme(user: AuthUser, id: string) {

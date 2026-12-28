@@ -297,6 +297,121 @@ describe('Projects (e2e)', () => {
     });
   });
 
+  describe('project archive', () => {
+    it('an admin archives a project: it hides by default and appears when asked', async () => {
+      const { adminA } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+
+      const archived = await api()
+        .post(`/api/projects/${id}/archive`)
+        .set(bearer(adminA))
+        .expect(200);
+      expect(archived.body.archivedAt).toEqual(expect.any(String));
+
+      const hidden = await api()
+        .get('/api/projects')
+        .set(bearer(adminA))
+        .expect(200);
+      expect(hidden.body.data).toEqual([]);
+      expect(hidden.body.meta.total).toBe(0);
+
+      const explicit = await api()
+        .get('/api/projects?includeArchived=true')
+        .set(bearer(adminA))
+        .expect(200);
+      expect(explicit.body.data).toHaveLength(1);
+      expect(explicit.body.data[0]).toMatchObject({
+        id,
+        archivedAt: archived.body.archivedAt,
+      });
+      expect(explicit.body.data[0].readme).toBeUndefined();
+
+      const onlyActive = await api()
+        .get('/api/projects?includeArchived=false')
+        .set(bearer(adminA))
+        .expect(200);
+      expect(onlyActive.body.data).toEqual([]);
+
+      const restored = await api()
+        .delete(`/api/projects/${id}/archive`)
+        .set(bearer(adminA))
+        .expect(200);
+      expect(restored.body.archivedAt).toBeNull();
+
+      const visible = await api()
+        .get('/api/projects')
+        .set(bearer(adminA))
+        .expect(200);
+      expect(visible.body.data).toHaveLength(1);
+    });
+
+    it('hides archived projects from the boards list', async () => {
+      const { adminA } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+
+      await api()
+        .post(`/api/projects/${id}/archive`)
+        .set(bearer(adminA))
+        .expect(200);
+
+      const boards = await api()
+        .get('/api/boards')
+        .set(bearer(adminA))
+        .expect(200);
+      expect(boards.body).toEqual([]);
+    });
+
+    it('a member cannot archive or unarchive a project', async () => {
+      const { adminA, memberA, memberAId } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+      await api()
+        .put(`/api/tenants/current/members/${memberAId}/projects`)
+        .set(bearer(adminA))
+        .send({ projectIds: [id] })
+        .expect(200);
+
+      await api()
+        .post(`/api/projects/${id}/archive`)
+        .set(bearer(memberA))
+        .expect(403);
+      await api()
+        .delete(`/api/projects/${id}/archive`)
+        .set(bearer(memberA))
+        .expect(403);
+    });
+
+    it('another organization cannot archive the project and does not see it', async () => {
+      const { adminA, adminB } = await setup();
+      const { id } = (await createProject(adminA).expect(201)).body;
+
+      await api()
+        .post(`/api/projects/${id}/archive`)
+        .set(bearer(adminB))
+        .expect(404);
+      await api()
+        .delete(`/api/projects/${id}/archive`)
+        .set(bearer(adminB))
+        .expect(404);
+
+      const list = await api()
+        .get('/api/projects?includeArchived=true')
+        .set(bearer(adminB))
+        .expect(200);
+      expect(list.body.data).toEqual([]);
+    });
+
+    it('rejects a non-boolean includeArchived value and translates the error', async () => {
+      const { adminA } = await setup();
+
+      const res = await api()
+        .get('/api/projects?includeArchived=maybe')
+        .set(bearer(adminA))
+        .set('Accept-Language', 'es')
+        .expect(400);
+      expect(JSON.stringify(res.body)).toContain('incluir archivados');
+    });
+  });
+
   describe('project readme', () => {
     it('an admin reads, creates, updates and deletes the note of a project', async () => {
       const { adminA } = await setup();
