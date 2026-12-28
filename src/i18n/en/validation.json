@@ -11,6 +11,8 @@
   "PROJECT_NAME_MIN_LENGTH": "The project name must be at least {constraints.0} characters long",
   "PROJECT_NAME_MAX_LENGTH": "The project name must be at most {constraints.0} characters long",
   "PROJECT_KEY_INVALID": "The key must have 2 to 10 characters: uppercase letters and digits, starting with a letter",
+  "PROJECT_README_INVALID": "The note must be text",
+  "PROJECT_README_MAX_LENGTH": "The note must be at most {constraints.0} characters long",
   "PAGE_INVALID": "The page must be an integer greater than 0",
   "LIMIT_INVALID": "The limit must be an integer between 1 and 100",
   "ID_INVALID": "The identifier is not valid",

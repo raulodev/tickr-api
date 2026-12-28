@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -35,6 +36,8 @@ import { CreateProjectDto } from './dto/create-project.dto.js';
 import { ProjectListResponseDto } from './dto/project-list-response.dto.js';
 import { ProjectResponseDto } from './dto/project-response.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
+import { UpdateProjectReadmeDto } from './dto/update-project-readme.dto.js';
+import { ProjectReadmeResponseDto } from './dto/project-readme-response.dto.js';
 
 @ApiTags('projects')
 @ApiBearerAuth()
@@ -98,5 +101,44 @@ export class ProjectController {
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.projects.remove(id);
+  }
+
+  // The project note (README): any member with access to the project can manage it.
+  @Get(':id/readme')
+  @ApiOkResponse({ type: ProjectReadmeResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  findReadme(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.projects.findReadme(user, id);
+  }
+
+  @Put(':id/readme')
+  @ApiOkResponse({ type: ProjectReadmeResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  updateReadme(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateProjectReadmeDto,
+  ) {
+    return this.projects.updateReadme(user, id, dto);
+  }
+
+  @Delete(':id/readme')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  removeReadme(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.projects.removeReadme(user, id);
   }
 }

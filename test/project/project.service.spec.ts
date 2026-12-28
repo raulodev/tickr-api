@@ -83,6 +83,7 @@ describe('ProjectService', () => {
 
       expect(db.project.findMany).toHaveBeenCalledWith({
         where: {},
+        omit: { readme: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: 20,
         take: 10,
@@ -228,6 +229,91 @@ describe('ProjectService', () => {
         NotFoundException,
       );
       expect(db.project.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('readme', () => {
+    it('returns the readme of a project accessible to the user', async () => {
+      db.project.findUnique.mockResolvedValue({
+        ...project,
+        readme: '# Nota',
+      });
+
+      await expect(service.findReadme(user, 'project-1')).resolves.toEqual({
+        readme: '# Nota',
+      });
+      expect(access.assertProjectAccess).toHaveBeenCalledWith(
+        user,
+        'project-1',
+      );
+    });
+
+    it('returns null when the project has no readme', async () => {
+      db.project.findUnique.mockResolvedValue({ ...project, readme: null });
+
+      await expect(service.findReadme(user, 'project-1')).resolves.toEqual({
+        readme: null,
+      });
+    });
+
+    it('checks the project access before updating the readme', async () => {
+      db.project.findUnique.mockResolvedValue(project);
+      db.project.update.mockResolvedValue({ readme: '# Nueva nota' });
+
+      const result = await service.updateReadme(user, 'project-1', {
+        readme: '# Nueva nota',
+      });
+
+      expect(access.assertProjectAccess).toHaveBeenCalledWith(
+        user,
+        'project-1',
+      );
+      expect(db.project.update).toHaveBeenCalledWith({
+        where: { id: 'project-1' },
+        data: { readme: '# Nueva nota' },
+        select: { readme: true },
+      });
+      expect(result).toEqual({ readme: '# Nueva nota' });
+    });
+
+    it('propagates the access error and writes nothing when the member has no access', async () => {
+      db.project.findUnique.mockResolvedValue(project);
+      access.assertProjectAccess.mockRejectedValue(new NotFoundException());
+
+      await expect(
+        service.updateReadme(user, 'project-1', { readme: '# Hack' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(db.project.update).not.toHaveBeenCalled();
+    });
+
+    it('clears the readme when it is deleted', async () => {
+      db.project.findUnique.mockResolvedValue(project);
+      db.project.update.mockResolvedValue({ id: 'project-1' });
+
+      await expect(
+        service.removeReadme(user, 'project-1'),
+      ).resolves.toBeUndefined();
+      expect(access.assertProjectAccess).toHaveBeenCalledWith(
+        user,
+        'project-1',
+      );
+      expect(db.project.update).toHaveBeenCalledWith({
+        where: { id: 'project-1' },
+        data: { readme: null },
+        select: { id: true },
+      });
+    });
+
+    it('throws NotFoundException and does not write when the project does not exist', async () => {
+      db.project.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updateReadme(user, 'no-existe', { readme: '# X' }),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.removeReadme(user, 'no-existe'),
+      ).rejects.toThrow(NotFoundException);
+      expect(db.project.update).not.toHaveBeenCalled();
     });
   });
 });
